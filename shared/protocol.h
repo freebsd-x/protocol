@@ -7124,6 +7124,12 @@ inline constexpr uint32_t kFetchCookies = 8;
 // body; url_ is unused. The reply's body starts "<final url>\n<content type>\n<n>\n"
 // and then n bytes of response headers ("name: value\r\n"; never Set-Cookie).
 inline constexpr uint32_t kFetchScript = 16;
+// With kFetchWeb and kFetchCookies, document.cookie: nothing goes to the network. The
+// attached descriptor holds "<page url>\nR" to read the cookies a script there may see
+// (not HttpOnly ones), or "<page url>\nW<what the script assigned>" to set one; url_ is
+// unused. The reply's body is "<page url>\ntext/plain\n" and, for a read,
+// "name=value; name=value" as document.cookie gives it.
+inline constexpr uint32_t kFetchDocCookie = 32;
 
 struct FetchRequest {
     uint32_t flags_;

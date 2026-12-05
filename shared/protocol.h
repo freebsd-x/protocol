@@ -398,7 +398,19 @@ struct AudioStreamRequest {
     uint32_t bit_depth_;   // e.g. 16
     uint32_t buffer_size_; // Size of the SHM ring buffer
     // The client also passes a file descriptor via SCM_RIGHTS during this request
+    uint32_t flags_;       // kAudioStream*; 0 from clients before them
 };
+
+// The ring starts with an AudioRingHeader the mixer keeps up to date, and what it has
+// played it leaves silent: a client can see where playing is (to write ahead of it, and
+// keep pictures in time with it), and running dry is silence, not the ring again.
+inline constexpr uint32_t kAudioStreamClocked = 1;
+
+struct AudioRingHeader {
+    uint64_t played_samples;   // samples (not frames: both channels) played since it opened
+    uint64_t reserved_[7];
+};
+static_assert(sizeof(AudioRingHeader) == 64);
 
 struct SystemInfo {
     uint32_t cpu_usage_; // 0-100

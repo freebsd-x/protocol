@@ -3163,6 +3163,9 @@ enum class TerminalOpcode : uint32_t {
     OutputChunk    = 0x09,  // service→app broadcast: PTY stdout/stderr bytes
     SessionChanged = 0x0A,  // service broadcast: session list changed
     SessionReady   = 0x0B,  // service→app response to Create/Attach
+    OpenUrl        = 0x0C,  // app→service: a web address clicked in the terminal, opened
+                            // with fbx-open; in the payload (NUL-ended), or in a shared-
+                            // memory file sent with it when longer
 };
 
 // Request for CreateSession.  256 bytes.

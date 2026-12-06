@@ -5,6 +5,13 @@
 
 namespace fbx::shared {
 
+// What the compositor exits with when fbx-session restart asks: scripts/startx starts
+// the desktop again on it (EX_TEMPFAIL).
+inline constexpr int kSessionRestartExitCode = 75;
+
+// com.freebsdx.Session: ending the desktop session (only fbx-session may ask).
+enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2 };
+
 enum class CommandType : uint32_t {
     DrawRect = 0,
     DrawText = 1,

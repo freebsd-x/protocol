@@ -2858,7 +2858,7 @@ enum class CastOpcode : uint32_t {
 struct CastReceiver {
     char    name_[40];    // display name e.g. "Living Room TV"
     uint8_t signal_;      // 0–100 signal strength
-    uint8_t protocol_;    // 0=Miracast 1=AirPlay
+    uint8_t protocol_;    // 0=Miracast 1=AirPlay 2=Google Cast
     uint8_t pad_[6];
 };
 static_assert(sizeof(CastReceiver) == 48);

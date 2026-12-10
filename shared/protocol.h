@@ -231,7 +231,8 @@ enum class RenderMessageStatus : uint32_t {
     // xdg_dialog_v1: surface_id_ = dialog toplevel surface. No other fields used.
     DialogModalSet   = 8,
     DialogModalUnset = 9,
-    // Server→bridge: send xdg configure with new size. width_/height_ = new dimensions.
+    // Server→client: the window is to be this size. width_/height_ = new dimensions (the
+    // bridge sends an xdg configure; an xkit app draws at it: see kResizes).
     ConfigureRequest = 10,
     // Bridge→server: xdg_toplevel parent set. stride_ = parent surface_id (0 = unset).
     ToplevelParentSet = 11,
@@ -277,8 +278,16 @@ struct RenderMessage {
     // reads a buffer mid-rewrite (eliminates tearing). The compositor imports
     // each buffer once and composites the index named here. Default 0 keeps
     // single-buffer senders (e.g. SolidColor paths) working unchanged.
+    // The bits above the first count the pairs of buffers the client has had: a window
+    // of a new size draws into new ones, for the compositor to import again.
     uint32_t buffer_index_{0};
 };
+
+// "I resize": an app that draws at a new size when told one (ConfigureRequest) says so
+// in SurfaceCreated's stride_, and a compositor whose windows resize that way in
+// SurfaceReady's buffer_index_. Between two that both say so, the compositor decides a
+// window's size; with any other, a frame's size is the window's.
+constexpr uint32_t kResizes = 0x52535A31; // "RSZ1"
 
 // --- System Services Bus (XBus) Protocol ---
 

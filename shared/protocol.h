@@ -241,7 +241,11 @@ enum class RenderMessageStatus : uint32_t {
     // Bridge→server: a frame in shared memory, for clients with no GPU buffers. The
     // fd is a memory file sealed against shrinking, tightly packed RGBA8 of
     // width_ × height_. See xserver/shm_frame.h.
-    ShmFrame = 13
+    ShmFrame = 13,
+    // Server→client: the compositor no longer reads this buffer, so the client may draw
+    // into it again. buffer_index_ = the FrameReady's (pair count << 1 | buffer). Sent
+    // only to a client that put kReleases in its SurfaceCreated's buffer_index_.
+    BufferReleased = 14
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock
@@ -288,6 +292,12 @@ struct RenderMessage {
 // SurfaceReady's buffer_index_. Between two that both say so, the compositor decides a
 // window's size; with any other, a frame's size is the window's.
 constexpr uint32_t kResizes = 0x52535A31; // "RSZ1"
+
+// "Tell me when you're done with a buffer": a client that waits for BufferReleased
+// before drawing into a buffer again says so in SurfaceCreated's (or
+// ShellSurfaceCreated's) buffer_index_. Without it, a client that draws faster than
+// the compositor composites can rewrite the buffer being shown.
+constexpr uint32_t kReleases = 0x52454C31; // "REL1"
 
 // --- System Services Bus (XBus) Protocol ---
 

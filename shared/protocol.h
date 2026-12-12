@@ -296,7 +296,9 @@ constexpr uint32_t kResizes = 0x52535A31; // "RSZ1"
 // "Tell me when you're done with a buffer": a client that waits for BufferReleased
 // before drawing into a buffer again says so in SurfaceCreated's (or
 // ShellSurfaceCreated's) buffer_index_. Without it, a client that draws faster than
-// the compositor composites can rewrite the buffer being shown.
+// the compositor composites can rewrite the buffer being shown. A compositor that sends
+// releases says so right after SurfaceReady, in a BufferReleased whose buffer_index_ is
+// kReleases (which frees nothing): from then on the client waits, from its first frames.
 constexpr uint32_t kReleases = 0x52454C31; // "REL1"
 
 // --- System Services Bus (XBus) Protocol ---

@@ -1,0 +1,339 @@
+#pragma once
+
+// The core wire protocol: surfaces, input, the XBus message and its frozen
+// layout. Part of shared/protocol.h (review #10), which includes every part.
+
+#include <cstdint>
+#include <cstddef>   // offsetof — wire-layout freeze static_asserts
+
+namespace fbx::shared {
+
+// What the compositor exits with when fbx-session restart asks: scripts/startx starts
+// the desktop again on it (EX_TEMPFAIL).
+inline constexpr int kSessionRestartExitCode = 75;
+
+// com.freebsdx.Session: ending the desktop session (only fbx-session may ask).
+enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2 };
+
+enum class CommandType : uint32_t {
+    DrawRect = 0,
+    DrawText = 1,
+    DrawPath = 2,
+    SetTransform = 3,
+    SetColor = 4,
+    SetScissor = 5,
+    DrawImage = 6,
+    ResetScissor = 7  // No payload — resets scissor to the full window rect.
+};
+
+struct DrawCommand {
+    CommandType type_;
+    uint32_t data_offset_; // Offset into the shared data buffer
+    uint32_t data_size_;
+};
+
+// Represents a rectangle (now upgraded to a Squircle with shadow) to be drawn by xrender
+struct RectData {
+    float x_, y_;
+    float width_, height_;
+    float r_, g_, b_, a_; // Color
+    float border_radius_; // New: iOS-style continuous curve radius
+    float shadow_blur_;   // New: Gaussian shadow spread
+    float shadow_alpha_;  // New: Shadow opacity
+};
+
+struct ScissorData {
+    float x_, y_;
+    float width_, height_;
+};
+
+// Represents an image to be drawn
+struct ImageData {
+    float x_, y_;
+    float width_, height_;
+    uint32_t texture_id_; // Represents a server-side uploaded texture
+    const uint8_t* pixel_ptr_; // New: Process-local pixel data pointer
+    uint32_t pixel_width_;
+    uint32_t pixel_height_;
+    float uv_x0_ = 0.0f, uv_y0_ = 0.0f; // texture UV top-left  (default: full image)
+    float uv_x1_ = 1.0f, uv_y1_ = 1.0f; // texture UV bottom-right
+    float opacity_ = 1.0f;
+};
+
+// Represents text to be rendered via SDF
+struct TextData {
+    float x_, y_;
+    float font_size_;
+    float r_, g_, b_, a_;
+    uint32_t string_length_;
+    // Font selection — all zero/empty means "default UI font, Regular, Normal"
+    uint16_t font_weight_;     // CSS weight: 100=Thin … 400=Regular … 700=Bold … 900=Black; 0 = default (400)
+    uint8_t  font_style_;      // 0=Normal, 1=Italic, 2=Oblique
+    uint8_t  _font_pad;
+    char     font_family_[32]; // null-terminated family name; all-zero = default UI font
+    // The actual UTF-8 character string immediately follows this struct in the buffer.
+};
+
+enum class PathOpType : uint32_t {
+    MoveTo = 0,
+    LineTo = 1,
+    QuadTo = 2,
+    CubicTo = 3,
+    Close = 4
+};
+
+struct PathOp {
+    PathOpType type_;
+    float points_[6]; // x1, y1, x2, y2, x, y (up to 3 points)
+};
+
+// Represents a complex vector path to be drawn by the GPU
+struct PathData {
+    float x_, y_;
+    float r_, g_, b_, a_;
+    uint32_t num_ops_;
+    // Followed by num_ops_ * PathOp
+};
+
+// IPC Input Routing Protocol
+enum class InputEventType : uint32_t {
+    MouseMove = 0,
+    MouseButton = 1,
+    KeyPress = 2,
+    MouseWheel = 3,
+    ThemeChanged = 4,
+    WorkspaceSwitch = 5,
+    SearchToggle = 6,
+    DashboardToggle = 7,
+    GestureSwipeBegin = 8,
+    GestureSwipeUpdate = 9,
+    GestureSwipeEnd = 10,
+    MoveWindowToOutput = 11, // value_b_: -1 = move left, +1 = move right
+    PointerLockChanged = 12, // value_a_: 1 = locked (hide cursor), 0 = unlocked (show cursor)
+    CycleFocus         = 13, // Alt+Tab: value_b_: 1=forward, -1=backward
+    SwitcherDismiss    = 14, // Alt key released — hide the switcher overlay
+    SnapWindow         = 15, // Super+Up/Down: value_a_: 0=maximize, 2=restore
+
+    // ── Touch (direct-touch screens) ─────────────────────────────────────────
+    // value_a_ = x (absolute pixels), value_b_ = y, modifiers_ = seat_slot index
+    TouchDown  = 16,
+    TouchMove  = 17,
+    TouchUp    = 18,  // value_a_/b_ = 0; modifiers_ = seat_slot
+
+    // ── Stylus / tablet tool ─────────────────────────────────────────────────
+    // value_a_ = x (pixels), value_b_ = y
+    // modifiers_ = pressure [0..65535]  (0 = no pressure, 65535 = full)
+    // char_value_ = tilt packed: high-16 = tilt_x*10, low-16 = tilt_y*10 (signed, degrees)
+    StylusDown      = 19,
+    StylusMove      = 20,
+    StylusUp        = 21,
+    StylusProximity = 22, // value_a_ = 1 (near) / 0 (left); modifiers_ = tool (0=pen,1=eraser,2=brush)
+
+    // ── Pinch gesture (compositor-synthesised from multi-touch) ─────────────
+    // GesturePinchBegin:  value_a_ = finger count
+    // GesturePinchUpdate: value_a_ = dx*100, value_b_ = dy*100, modifiers_ = scale*1000
+    // GesturePinchEnd:    value_a_ = 1 if cancelled, 0 if completed
+    GesturePinchBegin  = 23,
+    GesturePinchUpdate = 24,
+    GesturePinchEnd    = 25,
+
+    // ── IME / Composition (compositor → focused app) ─────────────────────────
+    // UTF-8 payload encoding shared by ImePreedit and ImeCommit:
+    //   value_a_ = bytes 0-3 of UTF-8 string (raw byte view of int32_t)
+    //   value_b_ = bytes 4-7 of UTF-8 string
+    //   modifiers_ = byte length (0 = empty / clear for ImePreedit)
+    //   char_value_ = 0 (unused)
+    ImePreedit = 26, // update inline composition display; modifiers_=0 clears preedit
+    ImeCommit  = 27, // insert committed UTF-8 text into the focused text field
+
+    // ── Hardware media keys (consumed by compositor; not forwarded to apps) ──
+    // value_a_ = step size in percent (positive = up, negative = down)
+    BrightnessUp   = 28, // KEY_BRIGHTNESSUP (225)
+    BrightnessDown = 29, // KEY_BRIGHTNESSDOWN (224)
+
+    // ── Audio media keys (consumed by compositor; not forwarded to apps) ──────
+    // AudioVolumeUp/Down: value_a_ = step size in percent (default 10)
+    // AudioMute:          value_a_ = 0 (toggle)
+    AudioVolumeUp   = 32, // KEY_VOLUMEUP (115)
+    AudioVolumeDown = 33, // KEY_VOLUMEDOWN (114)
+    AudioMute       = 34, // KEY_MUTE (113)
+
+    // ── Screenshot shortcuts (consumed by compositor) ─────────────────────────
+    // ScreenshotCapture:       Print Screen — full-screen PNG capture
+    // ScreenshotCaptureRegion: Shift+Print Screen — shows region selector overlay
+    ScreenshotCapture       = 35,
+    ScreenshotCaptureRegion = 36,
+
+    // ── Clipboard history overlay (consumed by xshell) ────────────────────────
+    // Triggered by compositor on Super+V.
+    ClipboardHistoryToggle = 37,
+
+    // ── Color picker overlay (consumed by xshell) ─────────────────────────────
+    // Triggered by compositor on Super+P.
+    ColorPickerToggle = 38,
+
+    // ── Playback media keys (broadcast to all clients via MediaPlayerService) ─
+    // XF86AudioPlay(164)/Stop(166)/Next(163)/Prev(165) intercepted by input_manager.
+    MediaPlay = 39, // XF86AudioPlay  — play / pause toggle
+    MediaStop = 40, // XF86AudioStop  — stop playback
+    MediaNext = 41, // XF86AudioNext  — next track
+    MediaPrev = 42, // XF86AudioPrev  — previous track
+
+    // ── Compositor debug overlay (consumed by compositor) ─────────────────────
+    // Triggered on Super+F3. Toggles the GPU-timing HUD drawn over output 0.
+    // No payload fields used.
+    DebugOverlayToggle = 43,
+
+    // ── Keyboard shortcut help overlay (consumed by xshell) ──────────────────
+    // Triggered on Super+/ (slash). Toggles the shortcut reference overlay.
+    ShortcutHelpToggle = 44,
+
+    // ── Quick Note scratchpad (consumed by xshell) ────────────────────────────
+    // Triggered on Super+N. Toggles the floating note scratchpad overlay.
+    QuickNoteToggle = 45,
+
+    // ── Gamepad / controller ──────────────────────────────────────────────────
+    // Forwarded to the focused app and also to any app subscribed via
+    // XApplication::onGamepadEvent().
+    // GamepadButton: value_a_ = BTN_* evdev code, value_b_ = 1 (pressed) / 0 (released)
+    //                modifiers_ = controller index (0-based)
+    // GamepadAxis:   value_a_ = axis ID (0=LX,1=LY,2=RX,3=RY,4=LT,5=RT,6=DpadX,7=DpadY)
+    //                value_b_ = normalised value [-1000,+1000] (triggers: [0,+1000])
+    //                modifiers_ = controller index (0-based)
+    GamepadButton = 30,
+    GamepadAxis   = 31,
+
+    // Compositor → Wayland bridge: the pointer is now over this surface (value_a_;
+    // 0 = none of yours). Its MouseMoves are relative to that surface's origin.
+    PointerSurface = 46,
+};
+
+struct InputMessage {
+    InputEventType type_;
+    int32_t value_a_;    // e.g., X coordinate or raw Linux keycode
+    int32_t value_b_;    // e.g., Y coordinate or key state (1=pressed, 0=released)
+    uint32_t modifiers_; // Bitmask: Shift(1), Ctrl(2), Alt(4), Super(8)
+    int32_t char_value_; // For KeyPress: US-QWERTY translated Unicode codepoint; 0 = non-printable
+};
+
+// --- Compositor Multi-Surface Protocol ---
+
+enum class RenderMessageStatus : uint32_t {
+    SurfaceCreated = 0,
+    FrameReady = 1,
+    SurfaceClosed = 2,
+    ShellSurfaceCreated = 3,
+    SurfaceReady = 4,
+    // Subsurface: stride_ = parent_id, damage_x_ = sub_x, damage_y_ = sub_y
+    SubsurfaceCreated = 5,
+    // Solid-color 1×1 buffer: stride_ = ARGB packed (0xAARRGGBB), no fd sent
+    SolidColor = 6,
+    // Layer-shell surface: stride_ = layer (0-3), damage_x_/y_ = anchor-resolved x/y,
+    // width_/height_ = configured size. No fd on creation; FrameReady carries the buffer.
+    LayerSurfaceCreated = 7,
+    // xdg_dialog_v1: surface_id_ = dialog toplevel surface. No other fields used.
+    DialogModalSet   = 8,
+    DialogModalUnset = 9,
+    // Server→client: the window is to be this size. width_/height_ = new dimensions (the
+    // bridge sends an xdg configure; an xkit app draws at it: see kResizes).
+    ConfigureRequest = 10,
+    // Bridge→server: xdg_toplevel parent set. stride_ = parent surface_id (0 = unset).
+    ToplevelParentSet = 11,
+    // Bridge→server: client-initiated resize (CSD). stride_ = XDG resize edge bitmask.
+    ResizeBegin = 12,
+    // Bridge→server: a frame in shared memory, for clients with no GPU buffers. The
+    // fd is a memory file sealed against shrinking, tightly packed RGBA8 of
+    // width_ × height_. See xserver/shm_frame.h.
+    ShmFrame = 13,
+    // Server→client: the compositor no longer reads this buffer, so the client may draw
+    // into it again. buffer_index_ = the FrameReady's (pair count << 1 | buffer). Sent
+    // only to a client that put kReleases in its SurfaceCreated's buffer_index_.
+    BufferReleased = 14
+};
+
+// Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock
+// screen uses a DISTINCT id so it never collides with the still-running
+// desktop's per-surface state (window list, double-buffer cache, client map) —
+// it is drawn fullscreen above everything while locked, then torn down on
+// unlock, leaving the desktop (999) untouched.
+constexpr uint32_t kShellSurfaceId = 999;
+constexpr uint32_t kLockSurfaceId  = 998;
+
+struct RenderMessage {
+    uint32_t surface_id_;
+    RenderMessageStatus status_;
+    uint32_t width_;
+    uint32_t height_;
+    uint32_t stride_; // Added: Physical hardware alignment (pitch)
+
+    // Damage Region (Dirty rectangle)
+    float damage_x_;
+    float damage_y_;
+    float damage_width_;
+    float damage_height_;
+
+    // xdg_surface.set_window_geometry — content rect within the buffer.
+    // geom_w_ == 0 means not set; buffer covers the full surface area.
+    int32_t geom_x_{0};
+    int32_t geom_y_{0};
+    int32_t geom_w_{0};
+    int32_t geom_h_{0};
+
+    // Double-buffering: which of the client's alternating render buffers this
+    // FrameReady refers to (0 or 1). The client draws into the buffer the
+    // compositor is NOT currently sampling, so the composited scanout never
+    // reads a buffer mid-rewrite (eliminates tearing). The compositor imports
+    // each buffer once and composites the index named here. Default 0 keeps
+    // single-buffer senders (e.g. SolidColor paths) working unchanged.
+    // The bits above the first count the pairs of buffers the client has had: a window
+    // of a new size draws into new ones, for the compositor to import again.
+    uint32_t buffer_index_{0};
+};
+
+// "I resize": an app that draws at a new size when told one (ConfigureRequest) says so
+// in SurfaceCreated's stride_, and a compositor whose windows resize that way in
+// SurfaceReady's buffer_index_. Between two that both say so, the compositor decides a
+// window's size; with any other, a frame's size is the window's.
+constexpr uint32_t kResizes = 0x52535A31; // "RSZ1"
+
+// "Tell me when you're done with a buffer": a client that waits for BufferReleased
+// before drawing into a buffer again says so in SurfaceCreated's (or
+// ShellSurfaceCreated's) buffer_index_. Without it, a client that draws faster than
+// the compositor composites can rewrite the buffer being shown. A compositor that sends
+// releases says so right after SurfaceReady, in a BufferReleased whose buffer_index_ is
+// kReleases (which frees nothing): from then on the client waits, from its first frames.
+constexpr uint32_t kReleases = 0x52454C31; // "REL1"
+
+// --- System Services Bus (XBus) Protocol ---
+
+constexpr uint32_t XBUS_MAGIC = 0x58425553; // "XBUS"
+
+struct XBusMessage {
+    uint32_t magic_{XBUS_MAGIC};
+    uint32_t transaction_id_;
+    char service_name_[32];
+    uint32_t opcode_;
+    uint8_t payload_[256];
+};
+
+// ── Wire-layout freeze (A3) ───────────────────────────────────────────────────
+// These three are the core wire records that ride the SEQPACKET transport in
+// every session. Their size/offset are frozen at compile time so any accidental
+// reorder, field resize, or padding change is a BUILD failure in every TU that
+// includes this header — not a silent field break on the wire between an app and
+// a future compositor. See docs/ABI.md; extend this block when a message type
+// becomes part of the stable contract. (Absolute sizes verified on amd64.)
+static_assert(sizeof(XBusMessage) == 300, "XBusMessage wire size changed");
+static_assert(offsetof(XBusMessage, magic_)   == 0,  "XBusMessage.magic_ must lead the record");
+static_assert(offsetof(XBusMessage, opcode_)  == 40, "XBusMessage.opcode_ moved");
+static_assert(offsetof(XBusMessage, payload_) == 44, "XBusMessage.payload_ moved");
+static_assert(sizeof(InputMessage) == 20, "InputMessage wire size changed");
+static_assert(offsetof(InputMessage, type_) == 0, "InputMessage.type_ must lead the record");
+// 52 → 56: added buffer_index_ for double-buffered presentation (anti-tearing).
+// Stays size-distinct from BridgeTitleMessage (64B); main.cc dispatch
+// discriminates a title update from a RenderMessage by exact size.
+static_assert(sizeof(RenderMessage) == 56, "RenderMessage wire size changed");
+static_assert(offsetof(RenderMessage, surface_id_) == 0, "RenderMessage.surface_id_ must lead the record");
+
+
+}  // namespace fbx::shared

@@ -1,0 +1,1078 @@
+#pragma once
+
+// XBus services: the desktop: windows, shell, apps, files, notifications and accessibility.
+// Part of shared/protocol.h (review #10), which includes every part.
+
+#include "shared/protocol/core.h"
+
+namespace fbx::shared {
+
+enum class PortalOpcode : uint32_t {
+    OpenFile = 0x01,   // Request a File Picker overlay
+    SaveFile = 0x02,   // Request a Save dialog overlay
+    RequestCamera = 0x03,
+    Handshake = 0x04,
+    ListDir = 0x05,    // List a directory: DirListRequest → DirListing
+    ZfsRollback = 0x06, // Roll back a ZFS dataset to a snapshot: ZfsActionRequest → ZfsActionResponse
+    ZfsSnapshot = 0x07, // Create a new ZFS snapshot of the current directory: ZfsActionRequest → ZfsActionResponse
+};
+
+// ── File System Portal ──────────────────────────────────────────────────────
+
+struct DirEntry {
+    char     name_[44];   // null-terminated filename (no path component)
+    uint32_t is_dir_;     // 1 = directory, 0 = regular file
+}; // 48 bytes
+
+struct DirListing {
+    uint32_t entry_count_; // entries in this page (0..4)
+    uint32_t total_count_; // total entries in the directory
+    uint32_t page_;        // 0-based page number of this response
+    uint32_t has_more_;    // 1 if more pages exist after this one
+    DirEntry entries_[4];  // 4 * 48 = 192 bytes
+}; // 208 bytes
+static_assert(sizeof(DirListing) <= 256);
+
+struct DirListRequest {
+    char     path_[252];  // null-terminated absolute path
+    uint32_t page_;       // 0-based page to fetch (4 entries per page)
+}; // 256 bytes
+static_assert(sizeof(DirListRequest) <= 256);
+
+// Request for ZfsRollback and ZfsSnapshot.
+// For ZfsRollback: path_ is the full snapshot path, e.g. /home/user/.zfs/snapshot/snap-2026-06-29
+// For ZfsSnapshot: path_ is the dataset directory, e.g. /home/user
+struct ZfsActionRequest {
+    char path_[252]; // null-terminated absolute path
+    uint32_t _pad;   // reserved
+}; // 256 bytes
+static_assert(sizeof(ZfsActionRequest) == 256);
+
+struct ZfsActionResponse {
+    uint32_t success_;   // 1 = OK, 0 = error
+    char     message_[252]; // human-readable result or error description
+}; // 256 bytes
+static_assert(sizeof(ZfsActionResponse) == 256);
+
+// ─── Print Portal ─────────────────────────────────────────────────────────────
+// Service: com.freebsdx.Print
+// Backend: CUPS via lpstat / lp / cancel CLI tools.
+//
+// Flow:
+//   1. App calls ListPrinters → receives one PrinterListPage per printer.
+//   2. App calls PrintFile with a PrintRequest → receives PrintResponse with job_id.
+//   3. App polls GetJobStatus with job_id → PrintJobStatus.
+//   4. App calls CancelJob to abort.
+//   ShowDialog: portal picks default printer and submits immediately (sandbox-safe).
+
+enum class PrintSpoolerOpcode : uint32_t {
+    ListPrinters = 0x01, // → one PrinterListPage per printer (paged)
+    PrintFile    = 0x02, // PrintRequest → PrintResponse
+    GetJobStatus = 0x03, // uint32_t job_id in payload → PrintJobStatus
+    CancelJob    = 0x04, // uint32_t job_id in payload → PrintResponse
+    ShowDialog   = 0x05, // PrintDialogRequest → PrintResponse (uses default printer)
+};
+
+struct PrinterInfo {          // 200 bytes
+    char     name_[48];       // CUPS printer name (null-terminated)
+    char     description_[80];// human-readable description
+    char     location_[64];   // e.g. "Office, 2nd floor"
+    uint32_t is_default_;     // 1 = system default printer
+    uint32_t state_;          // 0=idle, 1=processing, 2=stopped/disabled
+};
+static_assert(sizeof(PrinterInfo) == 200);
+
+struct PrinterListPage {      // 216 bytes ≤ 256
+    uint32_t total_;          // total number of printers available
+    uint32_t page_;           // 0-based index of this message (one printer per page)
+    uint32_t count_;          // always 1
+    uint32_t _pad;
+    PrinterInfo printer_;
+};
+static_assert(sizeof(PrinterListPage) <= 256);
+
+struct PrintRequest {         // 256 bytes exactly
+    char     printer_name_[64]; // empty string = use system default
+    char     file_path_[128];   // absolute path to file (portal validates access)
+    char     title_[48];        // print job title shown in queue
+    uint32_t copies_;           // 1+
+    uint32_t color_mode_;       // 0=auto, 1=color, 2=grayscale
+    uint32_t duplex_;           // 0=one-sided, 1=two-sided-long, 2=two-sided-short
+    uint32_t paper_size_;       // 0=letter, 1=A4, 2=legal, 3=A3
+};
+static_assert(sizeof(PrintRequest) == 256);
+
+struct PrintResponse {        // 256 bytes exactly
+    uint32_t success_;        // 1=OK, 0=error
+    uint32_t job_id_;         // CUPS job ID on success; 0 on error
+    char     message_[248];   // human-readable status or error
+};
+static_assert(sizeof(PrintResponse) == 256);
+
+struct PrintJobStatus {       // ≤ 256 bytes
+    uint32_t job_id_;
+    uint32_t state_;          // 0=pending, 1=processing, 2=completed, 3=cancelled, 4=error
+    uint32_t pages_completed_;
+    uint32_t pages_total_;
+    char     printer_name_[48];
+    char     title_[48];
+    char     message_[100];   // status string
+};
+static_assert(sizeof(PrintJobStatus) <= 256);
+
+struct PrintDialogRequest {   // 256 bytes exactly
+    char file_path_[128];     // absolute path to file
+    char title_[128];         // job title (shown in queue + dialog header)
+};
+static_assert(sizeof(PrintDialogRequest) == 256);
+
+enum class NotificationOpcode : uint32_t {
+    Post             = 0x01, // client → server: post a new notification
+    Dismiss          = 0x02, // bidirectional: dismiss by id
+    MuteApp          = 0x03, // NotifAppMuteRequest → (no payload response)
+    UnmuteApp        = 0x04, // NotifAppMuteRequest → (no payload response)
+    GetMutedApps     = 0x05, // (no payload)        → NotifMutedAppList
+    MutedAppsChanged = 0x06, // broadcast after mute/unmute
+};
+
+// Fits exactly in XBusMessage.payload_ (256 bytes)
+struct NotificationPayload {
+    uint32_t id_;           //   4 — assigned by server on Post; 0 in client's request
+    uint32_t timeout_ms_;   //   4 — auto-dismiss after N ms; 0 = server default (5000)
+    char title_[48];        //  48
+    char message_[156];     // 156
+    char app_name_[44];     //  44 — app identifier for per-app muting; empty = unclassified
+};
+static_assert(sizeof(NotificationPayload) == 256);
+
+struct NotifAppMuteRequest {    // 256 bytes
+    char    app_name_[56];      //  56 — app identifier to mute or unmute
+    uint8_t pad_[200];          // 200
+};
+static_assert(sizeof(NotifAppMuteRequest) == 256);
+
+struct NotifMutedAppList {      // 256 bytes
+    uint32_t count_;            //   4 — number of valid entries
+    char     names_[8][31];     // 248 — up to 8 muted app names
+    uint8_t  pad_[4];           //   4
+};
+static_assert(sizeof(NotifMutedAppList) == 256);
+
+enum class HardwareOpcode : uint32_t {
+    GetBattery = 0x01,
+    GetBacklight = 0x02,
+    SetBacklight = 0x03,
+    GetVolume = 0x04,
+    SetVolume = 0x05,
+    ToggleDashboard = 0x06
+};
+
+struct HardwareStatus {
+    uint32_t battery_life_;
+    uint32_t battery_state_;
+    uint32_t backlight_level_;
+    uint32_t volume_level_;
+};
+
+// ── Window Management ────────────────────────────────────────────────────────
+
+enum class WindowOpcode : uint32_t {
+    SetTitle     = 0x01, // client → server: set the window's title bar text
+    Raise        = 0x02, // client → server: raise and focus a surface (payload: uint32_t surface_id)
+    Maximize     = 0x03, // shell → server: maximize a surface (payload: uint32_t surface_id)
+    SetWorkspace = 0x04, // shell → server: move surface to workspace (WinWorkspaceRequest)
+    SetAlwaysOnTop = 0x05, // shell → server: toggle always-on-top (WinAlwaysOnTopRequest)
+};
+
+struct WindowTitleRequest {
+    uint32_t surface_id_;   // the client's own surface id
+    char     title_[252];   // null-terminated UTF-8 title
+};
+static_assert(sizeof(WindowTitleRequest) <= 256);
+
+struct WinWorkspaceRequest {
+    uint32_t surface_id_;
+    uint32_t workspace_idx_;
+};
+static_assert(sizeof(WinWorkspaceRequest) <= 256);
+
+struct WinAlwaysOnTopRequest {
+    uint32_t surface_id_;
+    uint32_t enabled_; // 1 = on, 0 = off
+};
+static_assert(sizeof(WinAlwaysOnTopRequest) <= 256);
+
+// ── Shell Service ───────────────────────────────────────────────────────────
+
+enum class ShellOpcode : uint32_t {
+    WorkspaceChanged = 0x01, // server→client broadcast: active workspace index changed
+    SwitcherUpdate   = 0x02, // server→client broadcast: show/refresh Alt+Tab overlay
+    SwitcherDismiss  = 0x03, // server→client broadcast: hide Alt+Tab overlay
+    WindowListUpdate = 0x04, // server→client broadcast: taskbar window list changed
+    LaunchWithFile   = 0x05, // client→server→shell: open a file with a specific app
+    RegisterHotkey   = 0x06, // shell→compositor: bind key combo to a shell InputEventType action
+    // shell→compositor: uint32_t on/off — a shell popup that takes typing
+    // (search, launcher, quick note…) is open: send the keyboard to the shell;
+    // off returns it to the window that had it.
+    KeyboardGrab     = 0x08,
+    SetInputRegion   = 0x07, // shell→compositor: ShellInputRegion — its open popups, so
+                             // pointer input there goes to the shell, not the app below
+};
+
+// Payload for ShellOpcode::SetInputRegion (logical pixels). count_ = 0 clears it.
+struct ShellInputRect { int16_t x_, y_, w_, h_; };
+struct ShellInputRegion {
+    uint32_t       count_;
+    ShellInputRect rects_[31];
+};
+static_assert(sizeof(ShellInputRegion) <= 256);
+
+// Payload for ShellOpcode::RegisterHotkey
+struct HotkeyRequest {
+    uint32_t action_id_;   // InputEventType value to trigger on this combo
+    uint32_t keycode_;     // Linux evdev KEY_* code; 0 = unregister the action
+    uint32_t modifiers_;   // Bitmask matching InputMessage.modifiers_ (Super=8, etc.)
+    uint8_t  pad_[244];
+};
+static_assert(sizeof(HotkeyRequest) == 256);
+
+// Payload for ShellOpcode::LaunchWithFile
+struct ShellLaunchRequest {
+    char app_id_[64];    // reverse-domain app identifier, e.g. "com.freebsdx.texteditor"
+    char file_path_[188]; // absolute path to the file to open
+}; // 252 bytes
+static_assert(sizeof(ShellLaunchRequest) <= 256);
+
+struct WorkspaceChangedPayload {
+    uint32_t index_; // 0-based workspace index
+};
+
+// Alt+Tab window switcher — fits inside XBusMessage.payload_ (256 bytes)
+struct SwitcherEntry {
+    uint32_t surface_id_;
+    char     title_[28]; // truncated display title
+}; // 32 bytes
+static_assert(sizeof(SwitcherEntry) == 32);
+
+struct SwitcherPayload {
+    uint32_t focused_id_; // surface_id of the currently focused window
+    uint32_t count_;      // number of valid entries (0..7)
+    SwitcherEntry entries_[7];
+}; // 8 + 7*32 = 232 bytes ≤ 256
+static_assert(sizeof(SwitcherPayload) <= 256);
+
+// Taskbar window list — fits inside XBusMessage.payload_ (256 bytes)
+struct WindowListPayload {
+    uint32_t count_;           // number of valid entries (0..7)
+    SwitcherEntry entries_[7]; // reuses SwitcherEntry {surface_id_, title_[28]}
+}; // 4 + 7*32 = 228 bytes ≤ 256
+static_assert(sizeof(WindowListPayload) <= 256);
+
+// ── App Package Manager (com.freebsdx.AppManager) ───────────────────────────
+
+enum class AppManagerOpcode : uint32_t {
+    ListApps        = 0x01, // request→paginated response: enumerate installed apps
+    Install         = 0x02, // request: install from local .xpkg or .xapp path
+    Uninstall       = 0x03, // request: remove app by identifier
+    GetAppInfo      = 0x04, // request→response: details for one app
+    InstallProgress = 0x05, // server→all broadcast: async install/uninstall status
+};
+
+// Describes one installed application (fits in XBusMessage.payload_ with page header).
+struct AppInfo {
+    char     identifier_[64]; // reverse-domain id, e.g. "com.freebsdx.texteditor"
+    char     name_[48];       // display name, e.g. "Text Editor"
+    char     version_[16];    // semver string, e.g. "1.0.0"
+    char     icon_path_[80];  // absolute path to icon (PNG or SVG)
+    uint32_t installed_;      // 1 = currently installed
+}; // 212 bytes
+static_assert(sizeof(AppInfo) == 212);
+
+// Paginated list response (one app per message to stay ≤ 256 bytes).
+struct AppList {
+    uint32_t count_;    // 1 if this message carries an entry, 0 if empty result
+    uint32_t total_;    // total installed apps
+    uint32_t page_;     // 0-based index of this entry
+    uint32_t has_more_; // 1 if more entries follow
+    AppInfo  app_;
+}; // 16 + 212 = 228 bytes
+static_assert(sizeof(AppList) <= 256);
+
+// Request payload for Install (path to a .xpkg archive or .xapp directory).
+struct AppInstallRequest {
+    char path_[252]; // absolute local path
+}; // 252 bytes
+static_assert(sizeof(AppInstallRequest) <= 256);
+
+// Request payload for Uninstall / GetAppInfo (app identifier string).
+struct AppIdentifierRequest {
+    char identifier_[252]; // e.g. "com.freebsdx.texteditor"
+}; // 252 bytes
+static_assert(sizeof(AppIdentifierRequest) <= 256);
+
+// Broadcast payload for InstallProgress (sent repeatedly during install/uninstall).
+struct AppInstallProgress {
+    char     identifier_[64]; // which app this concerns
+    uint32_t percent_;        // 0-100
+    uint32_t status_;         // 0 = in_progress, 1 = success, 2 = error
+    char     message_[180];   // human-readable status line
+}; // 252 bytes
+static_assert(sizeof(AppInstallProgress) <= 256);
+
+// Remote package catalog opcodes (extend AppManagerOpcode)
+enum class AppManagerCatalogOpcode : uint32_t {
+    UpdateCatalog  = 0x10, // (no payload) → AppManagerCatalogState; downloads catalog in bg
+    CatalogUpdated = 0x11, // broadcast: catalog refresh done; AppManagerCatalogState payload
+    ListRemote     = 0x12, // AppManagerPageRequest → paged AppManagerRemotePage
+    SearchRemote   = 0x13, // AppManagerSearchRequest → paged AppManagerRemotePage
+    InstallRemote  = 0x14, // AppManagerRemoteInstallRequest → InstallProgress broadcasts
+};
+
+// Page request (reuse for ListRemote)
+struct AppManagerPageRequest {   // 256 bytes
+    uint32_t page_;
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(AppManagerPageRequest) == 256);
+
+// One remote package page (header + inline entry)
+struct AppManagerRemotePage {   // 256 bytes
+    uint32_t page_;
+    uint32_t total_;
+    uint32_t has_more_;
+    uint32_t valid_;             // 0 = catalog empty / page out of range
+    // ── inline entry (240 bytes) ──
+    char     identifier_[40];
+    char     name_[40];
+    char     version_[12];
+    char     category_[20];
+    char     description_[80];
+    uint32_t size_kb_;
+    uint32_t installed_;         // 1 if same identifier is locally installed
+    uint8_t  entry_pad_[40];
+};
+static_assert(sizeof(AppManagerRemotePage) == 256);
+
+// Search request
+struct AppManagerSearchRequest {  // 256 bytes
+    char     query_[128];
+    uint32_t page_;
+    uint8_t  pad_[124];
+};
+static_assert(sizeof(AppManagerSearchRequest) == 256);
+
+// Catalog state (response to UpdateCatalog and broadcast payload for CatalogUpdated)
+struct AppManagerCatalogState {   // 256 bytes
+    uint32_t updating_;           // 1 = download in progress
+    uint32_t total_packages_;
+    uint32_t last_updated_;       // Unix timestamp of last successful fetch
+    uint32_t error_;              // 1 = last update failed
+    char     error_msg_[80];
+    char     catalog_url_[160];
+};
+static_assert(sizeof(AppManagerCatalogState) == 256);
+
+// Remote install request
+struct AppManagerRemoteInstallRequest {  // 256 bytes
+    char identifier_[64];
+    char download_url_[192];
+};
+static_assert(sizeof(AppManagerRemoteInstallRequest) == 256);
+
+// ── MIME / File Association Service (com.freebsdx.MIME) ─────────────────────
+
+enum class MimeOpcode : uint32_t {
+    QueryHandler      = 0x01, // request→response: get default handler for a file/type
+    SetDefaultHandler = 0x02, // request (no response): override the default handler
+    ListHandlers      = 0x03, // request→response: list all capable apps for a type
+};
+
+// Request payload for QueryHandler and ListHandlers.
+// Set is_path_=1 to detect the MIME type from the file extension in path_;
+// set is_path_=0 to treat path_ as a literal MIME type string (e.g. "text/plain").
+struct MimeQueryRequest {
+    char     path_[252]; // file path or MIME type string
+    uint32_t is_path_;   // 1 = detect from path extension, 0 = literal MIME type
+}; // 256 bytes
+static_assert(sizeof(MimeQueryRequest) <= 256);
+
+// Describes one app that can handle a MIME type.
+struct MimeHandlerInfo {
+    char     app_id_[64];    // reverse-domain identifier, e.g. "com.freebsdx.texteditor"
+    char     app_name_[48];  // display name, e.g. "Text Editor"
+    char     mime_type_[48]; // MIME type, e.g. "text/plain"
+    uint32_t is_default_;    // 1 = this is the current system default for this MIME type
+}; // 164 bytes
+static_assert(sizeof(MimeHandlerInfo) <= 256);
+
+// Paginated response for ListHandlers (one handler per message).
+// QueryHandler also returns this with count_=1 and the default handler.
+struct MimeHandlerList {
+    uint32_t      count_;    // entries in this response (0 or 1)
+    uint32_t      total_;    // total handlers available for this type
+    uint32_t      page_;     // 0-based page index
+    uint32_t      has_more_; // 1 if more pages exist
+    MimeHandlerInfo handler_;
+}; // 180 bytes
+static_assert(sizeof(MimeHandlerList) <= 256);
+
+// Request payload for SetDefaultHandler.
+struct MimeSetDefaultRequest {
+    char mime_type_[128]; // MIME type to reassign, e.g. "text/plain"
+    char app_id_[128];    // new default app identifier
+}; // 256 bytes
+static_assert(sizeof(MimeSetDefaultRequest) <= 256);
+
+// ─── Drag and Drop ────────────────────────────────────────────────────────────
+// Service: com.freebsdx.DnD
+//
+// Flow:
+//   1. Source app detects drag gesture → sends StartDrag with MIME type + payload
+//   2. Compositor tracks cursor, hit-tests surfaces
+//   3. Compositor sends DragEnter / DragLeave to target as cursor moves
+//   4. On button release: compositor sends Drop to target, DragEnd to source
+//
+// MIME types: "text/uri-list" (file paths, \n separated), "text/plain"
+
+enum class DnDOpcode : uint32_t {
+    StartDrag = 0x01,  // app → server:   I'm starting a drag
+    DragEnter = 0x02,  // server → target: cursor entered your surface
+    DragLeave = 0x03,  // server → target: cursor left your surface
+    Drop      = 0x04,  // server → target: user released — here is the data
+    DragEnd   = 0x05,  // server → source: drag finished (dropped or cancelled)
+};
+
+struct DnDStartRequest {
+    uint32_t surface_id_;   //  4 — source surface identifier
+    char     _pad[4];       //  4 — alignment
+    char     mime_type_[64];//  64
+    char     data_[184];    //  184 — payload (file path, text, …)
+};                          // = 256 bytes
+static_assert(sizeof(DnDStartRequest) == 256);
+
+struct DnDEvent {           // used for DragEnter, DragLeave, Drop
+    float x_;               //  4 — position within target surface (logical px)
+    float y_;               //  4
+    char  mime_type_[64];   //  64
+    char  data_[184];       //  184 — populated only for Drop
+};                          // = 256 bytes
+static_assert(sizeof(DnDEvent) == 256);
+
+// ─── Accessibility ────────────────────────────────────────────────────────────
+// Service: com.freebsdx.Accessibility
+//
+// Flow:
+//   Apps call XApplication::announce(text) to push spoken text to screen readers
+//   via Announce opcode → compositor broadcasts to all subscribers.
+//   Apps optionally send UpdateTree pages to give screen readers a navigable tree.
+//   Screen reader apps use Subscribe to register, then receive broadcast XBusMessages
+//   with service_name_="com.freebsdx.Accessibility" and opcode=Announce/Tree.
+//
+
+enum class AccessibilityOpcode : uint32_t {
+    Subscribe   = 0x01,  // screen reader → server: register for broadcasts; no payload
+    Unsubscribe = 0x02,  // screen reader → server: deregister
+    Announce    = 0x03,  // app → server: UTF-8 text to speak; broadcast to subscribers
+    UpdateTree  = 0x04,  // app → server: one page of the semantic tree (paged)
+    QueryTree   = 0x05,  // screen reader → server: request stored tree for focused surface
+};
+
+// Announcement message: spoken text pushed by app or compositor on focus/state change.
+// Fits in XBusMessage.payload_ (256 bytes).
+struct AccessibilityAnnounce {
+    uint32_t surface_id_;  // source surface (0 = compositor-generated)
+    char     text_[252];   // UTF-8, NUL-terminated spoken text
+};
+static_assert(sizeof(AccessibilityAnnounce) == 256);
+
+// One node in the serialised semantic tree.  64 bytes each.
+// Trees are sent as AccessibilityTreePage messages (up to 3 nodes per message).
+struct AccessibilityTreeNode {
+    uint32_t id_;          // stable per-element id (lower 32 bits of pointer)
+    uint32_t parent_id_;   // 0 for the root node
+    char     role_[16];    // NUL-terminated: "Button","Label","TextInput","Checkbox",
+                           //   "Switch","Slider","Radio","Image","ListItem","Container"
+    char     label_[24];   // NUL-terminated, truncated display label
+    float    x_, y_;       // absolute position (logical pixels)
+    float    w_, h_;       // size (logical pixels)
+    // total: 4+4+16+24+4+4+4+4 = 64 bytes
+};
+static_assert(sizeof(AccessibilityTreeNode) == 64);
+
+// Paged tree payload — up to 3 nodes per XBusMessage.
+struct AccessibilityTreePage {
+    uint32_t surface_id_;    // which surface's tree
+    uint32_t total_nodes_;   // total nodes in the full tree (all pages)
+    uint32_t page_index_;    // 0-based page number
+    uint32_t node_count_;    // number of valid nodes in nodes_[] (1..3)
+    AccessibilityTreeNode nodes_[3];  // 3 × 64 = 192 bytes
+    // total: 16 + 192 = 208 bytes ≤ 256
+};
+static_assert(sizeof(AccessibilityTreePage) <= 256);
+
+// ─── Accessibility Settings (com.freebsdx.AccessibilitySettings) ─────────────
+// Compositor-level a11y adjustments distinct from the semantic tree service.
+// Controls global font scale, cursor size, high-contrast mode, and magnifier.
+//
+// Flow:
+//   1. xshell calls GetSettings on connect to populate all four controls.
+//   2. Each Set* call takes effect immediately (no response).
+//   3. SettingsChanged is broadcast when any setting changes (e.g. from another app).
+
+enum class AccessibilitySettingsOpcode : uint32_t {
+    GetSettings     = 0x01, // → AccessibilitySettings
+    SetFontSize     = 0x02, // payload: AccessibilityFontRequest   (no response)
+    SetCursorScale  = 0x03, // payload: AccessibilityCursorRequest (no response)
+    SetHighContrast = 0x04, // payload: AccessibilityToggleRequest (no response)
+    SetMagnifier    = 0x05, // payload: AccessibilityToggleRequest (no response)
+    SettingsChanged = 0x06, // broadcast: AccessibilitySettings
+    SetScreenReader = 0x07, // payload: AccessibilityToggleRequest (no response) — speak announcements
+};
+
+struct AccessibilityQuickSettings {
+    uint32_t font_size_preset_; // 0=S(11pt) 1=M(13pt) 2=L(16pt) 3=XL(20pt)
+    float    cursor_scale_;     // 1.0–3.0
+    uint32_t high_contrast_;    // 1 = enabled
+    uint32_t magnifier_;        // 1 = enabled
+    uint32_t screen_reader_;    // 1 = announcements are spoken (carved from pad; layout-compatible)
+    uint8_t  pad_[236];         // 4+4+4+4+4+236 = 256
+};
+static_assert(sizeof(AccessibilityQuickSettings) == 256);
+
+struct AccessibilityFontRequest {
+    uint32_t preset_; // 0–3
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(AccessibilityFontRequest) <= 256);
+
+struct AccessibilityCursorRequest {
+    float   scale_; // 1.0–3.0
+    uint8_t pad_[252];
+};
+static_assert(sizeof(AccessibilityCursorRequest) <= 256);
+
+struct AccessibilityToggleRequest {
+    uint32_t enabled_; // 1 = on, 0 = off
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(AccessibilityToggleRequest) <= 256);
+
+// ─── XWayland ─────────────────────────────────────────────────────────────────
+// com.freebsdx.XWayland — Xwayland process lifecycle and DISPLAY advertisement.
+//
+// Flow:
+//   1. xwayland-bridge starts → spawns Xwayland → learns display number via displayfd.
+//   2. Bridge sends XWaylandOpcode::StatusChanged XBus message (to compositor).
+//   3. Compositor stores DISPLAY, re-broadcasts to all clients.
+//   4. xshell / Terminal set DISPLAY= so X11 apps find Xwayland.
+//
+enum class XWaylandOpcode : uint32_t {
+    GetStatus     = 0x01, // any → XWaylandStatus
+    Enable        = 0x02, // (re)start Xwayland if stopped
+    Disable       = 0x03, // stop Xwayland
+    StatusChanged = 0x04, // broadcast: Xwayland started/stopped
+};
+
+struct XWaylandStatus {
+    uint32_t running_;     // 1 = Xwayland is running
+    int32_t  pid_;         // Xwayland process PID (-1 if not running)
+    char     display_[16]; // e.g., ":1" (empty if not running)
+    uint8_t  pad_[232];
+};
+static_assert(sizeof(XWaylandStatus) <= 256);
+
+// ─── System Tray ──────────────────────────────────────────────────────────
+// com.freebsdx.Tray — status icons in the xshell taskbar.
+enum class TrayOpcode : uint32_t {
+    Register    = 0x01, // TrayRegisterRequest → TrayEntry (with assigned id_)
+    Unregister  = 0x02, // TrayIdRequest
+    SetIcon     = 0x03, // TrayUpdateRequest (value_ = new icon_path or icon_text)
+    SetTooltip  = 0x04, // TrayUpdateRequest (value_ = new tooltip)
+    SetStatus   = 0x05, // TrayStatusRequest
+    ListEntries = 0x06, // TrayPageRequest → TrayEntryPage (one per message)
+    TrayChanged = 0x07, // broadcast: tray roster changed (TrayPageRequest{page_=0} re-fetch)
+    Click       = 0x08, // server→registered_app: user clicked this app's icon; TrayIdRequest
+};
+
+enum class TrayStatus : uint32_t {
+    Passive   = 0,
+    Active    = 1,
+    Attention = 2,
+    Hidden    = 3,
+};
+
+// A single tray entry: 240 bytes
+struct TrayEntry {
+    uint32_t id_;             // 4  — assigned by server on Register
+    char     app_id_[48];     // 48 — reverse-domain app identifier
+    char     icon_path_[100]; // 100 — absolute path to icon image, or ""
+    char     icon_text_[8];   // 8  — UTF-8 emoji/short text fallback (e.g. "🔔")
+    char     tooltip_[48];    // 48 — tooltip shown on hover
+    uint32_t status_;         // 4  — TrayStatus value
+    uint8_t  pad_[28];        // 28
+};
+static_assert(sizeof(TrayEntry) == 240);
+
+// Paginated list response: 256 bytes
+struct TrayEntryPage {
+    uint32_t  page_;     // 4
+    uint32_t  total_;    // 4
+    uint32_t  has_more_; // 4
+    uint32_t  valid_;    // 4
+    TrayEntry entry_;    // 240
+};
+static_assert(sizeof(TrayEntryPage) == 256);
+
+// Register request: 256 bytes (same layout as TrayEntry minus id_)
+struct TrayRegisterRequest {
+    char     app_id_[48];     // 48
+    char     icon_path_[100]; // 100
+    char     icon_text_[8];   // 8
+    char     tooltip_[48];    // 48
+    uint32_t status_;         // 4
+    uint8_t  pad_[48];        // 48
+};
+static_assert(sizeof(TrayRegisterRequest) == 256);
+
+// Unregister / Click routing: 256 bytes
+struct TrayIdRequest {
+    uint32_t id_;
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(TrayIdRequest) == 256);
+
+// SetIcon or SetTooltip: 256 bytes
+struct TrayUpdateRequest {
+    uint32_t id_;
+    char     value_[252]; // new icon_path, icon_text, or tooltip
+};
+static_assert(sizeof(TrayUpdateRequest) == 256);
+
+// SetStatus: 256 bytes
+struct TrayStatusRequest {
+    uint32_t id_;
+    uint32_t status_; // TrayStatus value
+    uint8_t  pad_[248];
+};
+static_assert(sizeof(TrayStatusRequest) == 256);
+
+// Re-fetch hint broadcast (no payload needed; xshell re-fetches page 0)
+struct TrayPageRequest {
+    uint32_t page_;
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(TrayPageRequest) == 256);
+
+// ─── File Chooser Portal ──────────────────────────────────────────────────
+// com.freebsdx.FileChooser — lets sandboxed apps request a native file-open
+// or file-save dialog that the compositor (xshell) presents on their behalf.
+// Flow: app → OpenFile/SaveFile → service queues + broadcasts Show → xshell
+// presents picker → xshell sends Respond → service broadcasts Response.
+enum class FileChooserOpcode : uint32_t {
+    OpenFile  = 0x01,  // app → service: single-file open picker
+    OpenFiles = 0x02,  // app → service: multi-file open picker
+    SaveFile  = 0x03,  // app → service: save-as dialog
+    Show      = 0x04,  // service → xshell broadcast: present native picker
+    Respond   = 0x05,  // xshell → service: user finished selection
+    Response  = 0x06,  // service → the requester: result (matched by request_id_)
+    // The powerbox, for sandboxed apps: the user picks in the shell, the compositor
+    // opens the file, and the app gets that one descriptor and nothing else. One
+    // reply to the Call, when the user has answered: count_ == 1 with the fd attached
+    // and path_ set; cancelled_ == 1; or count_ == 0 with the reason in path_.
+    OpenFd    = 0x07,  // app → service: read + write where allowed, else read-only
+    SaveFd    = 0x08,  // app → service: writable, created if new, contents kept
+};
+
+// Sent by app for OpenFile/OpenFiles/SaveFile; reused as Show broadcast payload.
+// 256 bytes.
+struct FileChooserRequest {
+    uint32_t opcode_;            // 4  — FileChooserOpcode value
+    uint32_t request_id_;        // 4  — 0 when sent by app; assigned by service for Show
+    char     title_[64];         // 64 — dialog title, e.g. "Open Image"
+    char     filter_mime_[48];   // 48 — MIME filter ("image/*", "video/*", "" = all)
+    char     initial_path_[128]; // 128 — starting directory; empty = $HOME
+    uint32_t multi_select_;      // 4  — 1 for OpenFiles
+    uint32_t save_mode_;         // 4  — 1 for SaveFile (enables filename input field)
+};
+static_assert(sizeof(FileChooserRequest) == 256);
+
+// Sent by xshell for Respond; broadcast by service for Response.
+// 256 bytes.
+struct FileChooserResponse {
+    uint32_t opcode_;     // 4  — FileChooserOpcode::Respond or ::Response
+    uint32_t request_id_; // 4  — matches request_id_ from Show
+    uint32_t cancelled_;  // 4  — 1 if user dismissed without selecting
+    uint32_t count_;      // 4  — number of selected paths (1 for single, ≥1 for multi)
+    char     path_[240];  // 240 — null-terminated absolute path (first path for multi)
+};
+static_assert(sizeof(FileChooserResponse) == 256);
+
+// ─── Clipboard History (com.freebsdx.ClipboardHistory) ────────────────────────
+// Ring-buffer of the last 30 clipboard texts. Persisted to
+// ~/.freebsdx-clipboard-history. Pinned entries are never evicted.
+// Triggered from xshell via Super+V → ClipboardHistoryToggle shortcut.
+
+enum class ClipboardHistoryOpcode : uint32_t {
+    GetPage        = 0x01,  // ClipHistoryPageRequest  → ClipHistoryPage
+    Clear          = 0x02,  // (no payload)            → ClipHistoryStatusResponse
+    Pin            = 0x03,  // ClipHistoryIdRequest    → ClipHistoryStatusResponse
+    Unpin          = 0x04,  // ClipHistoryIdRequest    → ClipHistoryStatusResponse
+    HistoryChanged = 0x05,  // broadcast: entry added, pinned, or cleared
+};
+
+struct ClipHistoryEntry {         // 208 bytes
+    uint32_t id_;                 // 4
+    uint32_t pinned_;             // 4  — 1 = pinned (never evicted)
+    uint32_t timestamp_;          // 4  — unix time
+    uint32_t text_len_;           // 4  — full character count (may exceed text_[] capacity)
+    char     text_[192];          // 192 — preview, null-terminated (truncated at 191)
+};
+static_assert(sizeof(ClipHistoryEntry) == 208);
+
+struct ClipHistoryPage {          // 256 bytes
+    uint32_t        page_;        // 4
+    uint32_t        total_;       // 4
+    uint32_t        has_more_;    // 4
+    uint32_t        valid_;       // 4
+    ClipHistoryEntry entry_;      // 208
+    uint8_t         _pad[32];     // 32
+};
+static_assert(sizeof(ClipHistoryPage) == 256);
+
+struct ClipHistoryPageRequest {   // 256 bytes
+    uint32_t page_;
+    uint8_t  _pad[252];
+};
+static_assert(sizeof(ClipHistoryPageRequest) == 256);
+
+struct ClipHistoryIdRequest {     // 256 bytes
+    uint32_t id_;
+    uint8_t  _pad[252];
+};
+static_assert(sizeof(ClipHistoryIdRequest) == 256);
+
+struct ClipHistoryStatusResponse { // 256 bytes
+    uint32_t success_;
+    uint32_t count_;
+    uint8_t  _pad[248];
+};
+static_assert(sizeof(ClipHistoryStatusResponse) == 256);
+
+// ── Reduce Motion ─────────────────────────────────────────────────────────────
+// com.freebsdx.ReduceMotion — disables compositor easing and xkit transitions.
+// When enabled, window open/close/move and panel slides cut instead of animate.
+//
+// Flow:
+//   1. xshell calls GetState on connect → ReduceMotionState.
+//   2. User toggles → SetEnabled → compositor sets global flag, broadcasts StateChanged.
+//   3. xkit widgets read the flag before scheduling any easing step.
+
+enum class ReduceMotionOpcode : uint32_t {
+    GetState     = 0x01, // → ReduceMotionState
+    SetEnabled   = 0x02, // ReduceMotionRequest →
+    StateChanged = 0x03, // broadcast → ReduceMotionState
+};
+
+struct ReduceMotionState {
+    uint32_t enabled_; // 1 = reduced motion active, 0 = standard animations
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(ReduceMotionState) == 256);
+
+struct ReduceMotionRequest {
+    uint32_t enabled_;
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(ReduceMotionRequest) <= 256);
+
+// ── Text Size ─────────────────────────────────────────────────────────────────
+// com.freebsdx.TextSize — system-wide font scale preset.
+// Compositor propagates the scale factor to all running apps via FontScaleChanged.
+// 0=Small(90%), 1=Normal(100%), 2=Large(115%).
+//
+// Flow:
+//   1. xshell calls GetSize on connect → TextSizeState.
+//   2. User picks preset → SetSize → compositor broadcasts SizeChanged.
+
+enum class TextSizeOpcode : uint32_t {
+    GetSize      = 0x01, // → TextSizeState
+    SetSize      = 0x02, // TextSizeRequest →
+    SizeChanged  = 0x03, // broadcast → TextSizeState
+};
+
+struct TextSizeState {
+    uint32_t size_; // 0=Small, 1=Normal, 2=Large
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(TextSizeState) == 256);
+
+struct TextSizeRequest {
+    uint32_t size_;
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(TextSizeRequest) <= 256);
+
+// ── Accessibility Features ─────────────────────────────────────────────────
+// Flow:
+//   1. Shell calls GetState on connect → A11yState.
+//   2. User toggles Reader/Contrast/Magnify → SetFeature → compositor wires
+//      AT-SPI2 (screen reader), GLSL contrast shader, or xdg-desktop-portal
+//      magnifier depending on feature index.
+//   3. StateChanged broadcast keeps all clients in sync.
+
+enum class A11yOpcode : uint32_t {
+    GetState     = 0x01, // → A11yState
+    SetFeature   = 0x02, // A11ySetRequest →
+    StateChanged = 0x03, // broadcast → A11yState
+};
+
+struct A11yState {
+    uint32_t reader_;   // 1 = screen reader active
+    uint32_t contrast_; // 1 = high contrast mode active
+    uint32_t magnify_;  // 1 = screen magnifier active
+    uint8_t  pad_[244]; // 4+4+4+244 = 256
+};
+static_assert(sizeof(A11yState) == 256);
+
+struct A11ySetRequest {
+    uint32_t feature_;  // 0=reader, 1=contrast, 2=magnify
+    uint32_t enabled_;  // 1=on, 0=off
+    uint8_t  pad_[248]; // 4+4+248 = 256
+};
+static_assert(sizeof(A11ySetRequest) == 256);
+
+// ── Dock Layout ────────────────────────────────────────────────────────────
+// Compositor repositions/resizes the shell panel; auto-hide is handled by the
+// compositor input layer (hides after 2 s of no cursor near the dock edge).
+
+enum class DockOpcode : uint32_t {
+    GetSettings     = 0x01, // → DockSettings
+    SetSettings     = 0x02, // DockSettings →
+    SettingsChanged = 0x03, // broadcast → DockSettings
+};
+
+struct DockSettings {
+    uint32_t position_;  // 0=Bottom, 1=Left, 2=Right
+    uint32_t autohide_;  // 1=auto-hide enabled
+    uint32_t icon_size_; // icon px: 32 / 48 / 64
+    uint8_t  pad_[244];  // 4+4+4+244 = 256
+};
+static_assert(sizeof(DockSettings) == 256);
+
+// ── Clipboard History ──────────────────────────────────────────────────────
+// com.freebsdx.ClipHistory — persistent clipboard entry ring.
+
+enum class ClipHistoryOpcode : uint32_t {
+    ListEntries = 0x01, // uint32_t page → ClipHistoryPageFlat
+    PasteEntry  = 0x02, // ClipHistorySelectRequest{index_} → ack
+    Clear       = 0x03, // → ack
+    EntryAdded  = 0x04, // broadcast: ClipHistoryPageFlat (newest entry)
+};
+
+struct ClipHistoryPageFlat {
+    uint32_t page_;
+    uint32_t total_;
+    uint32_t has_more_;
+    uint32_t valid_;
+    uint32_t index_;       // 0 = newest
+    uint32_t timestamp_;
+    uint32_t byte_len_;    // original byte length
+    char     preview_[220]; // UTF-8 preview, NUL-terminated
+    uint8_t  pad_[8];      // 28+220+8 = 256
+};
+static_assert(sizeof(ClipHistoryPageFlat) == 256);
+
+struct ClipHistorySelectRequest {
+    uint32_t index_;
+    uint8_t  pad_[252];
+};
+static_assert(sizeof(ClipHistorySelectRequest) == 256);
+
+// ── Accessibility ──────────────────────────────────────────────────────────
+// com.freebsdx.Accessibility — system-wide a11y feature toggles.
+
+enum class AccessibilityPanelOpcode : uint32_t {
+    GetSettings     = 0x01, // → AccessibilitySettings
+    SetSettings     = 0x02, // AccessibilitySettings → ack
+    SettingsChanged = 0x03, // broadcast: AccessibilitySettings
+};
+
+struct AccessibilitySettings {
+    uint32_t high_contrast_;
+    uint32_t large_text_;
+    uint32_t magnifier_;
+    uint32_t magnifier_scale_; // 100–500 percent
+    uint32_t screen_reader_;
+    uint32_t reduce_motion_;
+    uint32_t sticky_keys_;
+    uint32_t slow_keys_;
+    uint32_t slow_keys_delay_ms_;
+    uint32_t bounce_keys_;
+    uint32_t cursor_size_;     // 1–4
+    uint8_t  pad_[212];        // 44+212 = 256
+};
+static_assert(sizeof(AccessibilitySettings) == 256);
+
+// ── Notification Schedule ──────────────────────────────────────────────────
+// com.freebsdx.NotifSchedule — quiet-hours window for Do Not Disturb.
+
+enum class NotifScheduleOpcode : uint32_t {
+    GetSchedule     = 0x01, // → NotifSchedule
+    SetSchedule     = 0x02, // NotifSchedule → ack
+    ScheduleChanged = 0x03, // broadcast: NotifSchedule
+};
+
+struct NotifSchedule {
+    uint32_t enabled_;
+    uint32_t start_hour_;
+    uint32_t start_minute_;
+    uint32_t end_hour_;
+    uint32_t end_minute_;
+    uint32_t allow_calls_;   // 1 = calls break through DND
+    uint32_t allow_alarms_;
+    uint32_t weekend_only_;
+    uint8_t  pad_[224];      // 32+224 = 256
+};
+static_assert(sizeof(NotifSchedule) == 256);
+
+// ── Do Not Disturb ──────────────────────────────────────────────────────────
+// com.freebsdx.DoNotDisturb — system-wide notification silencing.
+
+enum class DoNotDisturbOpcode : uint32_t {
+    GetState     = 0x01, // → DoNotDisturbState
+    SetState     = 0x02, // DoNotDisturbRequest → ack + broadcast
+    StateChanged = 0x03, // broadcast: DoNotDisturbState
+};
+
+struct DoNotDisturbState {
+    uint32_t enabled_;    // 1 = notifications silenced
+    uint32_t duration_;   // 0=Until off, 1=1 hour, 2=8 hours, 3=Until tomorrow
+    uint32_t ends_at_ts_; // unix timestamp when DND auto-expires (0 = indefinite)
+    uint8_t  pad_[244];   // 4+4+4+244 = 256
+};
+static_assert(sizeof(DoNotDisturbState) == 256);
+
+struct DoNotDisturbRequest {
+    uint32_t enabled_;
+    uint32_t duration_;
+    uint8_t  pad_[248]; // 4+4+248 = 256
+};
+static_assert(sizeof(DoNotDisturbRequest) == 256);
+
+// ── App Time Limits ─────────────────────────────────────────────────────────
+// com.freebsdx.AppTimeLimit — per-app daily usage limits.
+//
+// Flow:
+//   1. Shell calls ListLimits(page) → paged AppTimeLimitPage.
+//   2. User fills app name + minutes, taps Add → SetLimit(AppTimeLimitSetRequest)
+//      → ack + broadcast.
+//   3. User taps Remove → RemoveLimit(AppTimeLimitRemoveRequest) → ack + broadcast.
+//   4. Compositor broadcasts LimitsChanged (no payload — shell re-fetches).
+
+enum class AppTimeLimitOpcode : uint32_t {
+    ListLimits    = 0x01, // uint32_t page → AppTimeLimitPage
+    SetLimit      = 0x02, // AppTimeLimitSetRequest → ack + broadcast
+    RemoveLimit   = 0x03, // AppTimeLimitRemoveRequest → ack + broadcast
+    LimitsChanged = 0x04, // broadcast (no payload — shell re-fetches)
+    LimitReached  = 0x05, // broadcast: AppTimeLimitReached (shell shows "Time's up")
+    Extend        = 0x06, // AppTimeLimitAppRequest (minutes_) → ack: more time today
+    CloseApp      = 0x07, // AppTimeLimitAppRequest → ack: close the app's windows
+};
+
+struct AppTimeLimitPage {
+    uint32_t page_;
+    uint32_t total_;
+    uint32_t valid_;
+    uint32_t has_more_;
+    char     app_name_[64];
+    uint32_t limit_minutes_;
+    uint32_t used_minutes_today_;
+    uint8_t  pad_[168];    // 16+64+8+168 = 256
+};
+static_assert(sizeof(AppTimeLimitPage) == 256);
+
+struct AppTimeLimitSetRequest {
+    char     app_name_[64];
+    uint32_t limit_minutes_;
+    uint8_t  pad_[188]; // 64+4+188 = 256
+};
+static_assert(sizeof(AppTimeLimitSetRequest) == 256);
+
+struct AppTimeLimitRemoveRequest {
+    char     app_name_[64];
+    uint8_t  pad_[192]; // 64+192 = 256
+};
+static_assert(sizeof(AppTimeLimitRemoveRequest) == 256);
+
+struct AppTimeLimitReached {
+    char     app_id_[64];
+    char     app_name_[64];
+    uint32_t limit_minutes_;   // the daily limit, without today's extensions
+    uint8_t  pad_[124];        // 64+64+4+124 = 256
+};
+static_assert(sizeof(AppTimeLimitReached) == 256);
+
+struct AppTimeLimitAppRequest {
+    char     app_id_[64];
+    uint32_t minutes_;         // Extend: 1..240
+    uint8_t  pad_[188];        // 64+4+188 = 256
+};
+static_assert(sizeof(AppTimeLimitAppRequest) == 256);
+
+// ── Stage Manager ────────────────────────────────────────────────────────────
+// com.freebsdx.StageManager — group windows into a focused stage with a strip of
+// recent apps. Toggle + recent-strip size, mirrors the TrueTone state pattern.
+
+enum class StageManagerOpcode : uint32_t {
+    GetState     = 0x01, // → StageManagerState
+    SetState     = 0x02, // StageManagerRequest → ack + broadcast
+    StateChanged = 0x03, // broadcast: StageManagerState
+};
+
+struct StageManagerState {
+    uint32_t enabled_;      // 1 = stage manager active
+    uint32_t recent_count_; // 1-6, how many recent apps to keep in the strip
+    uint8_t  pad_[248];     // 4+4+248 = 256
+};
+static_assert(sizeof(StageManagerState) == 256);
+
+struct StageManagerRequest {
+    uint32_t enabled_;
+    uint32_t recent_count_;
+    uint8_t  pad_[248]; // 4+4+248 = 256
+};
+static_assert(sizeof(StageManagerRequest) == 256);
+
+// ── Default Apps ─────────────────────────────────────────────────────────────
+// com.freebsdx.DefaultApps — the handler app for each file-type category.
+//
+// Flow:
+//   1. Shell calls ListDefaults(page) → paged DefaultAppPage.
+//   2. User taps Cycle → CycleDefault(DefaultAppRequest) → ack + broadcast
+//      (advances handler_ to the next available app for that category).
+//   3. Compositor broadcasts DefaultsChanged (no payload — shell re-fetches).
+
+enum class DefaultAppsOpcode : uint32_t {
+    ListDefaults   = 0x01, // uint32_t page → DefaultAppPage
+    CycleDefault   = 0x02, // DefaultAppRequest → ack + broadcast
+    DefaultsChanged = 0x03, // broadcast (no payload — shell re-fetches)
+};
+
+struct DefaultAppPage {
+    uint32_t page_;
+    uint32_t total_;
+    uint32_t valid_;
+    uint32_t has_more_;
+    char     category_[48]; // e.g. "Web Browser", "Email", "Music"
+    char     handler_[64];  // e.g. "Browser.xapp"
+    uint8_t  pad_[128];     // 16+48+64+128 = 256
+};
+static_assert(sizeof(DefaultAppPage) == 256);
+
+struct DefaultAppRequest {
+    char     category_[48];
+    uint8_t  pad_[208]; // 48+208 = 256
+};
+static_assert(sizeof(DefaultAppRequest) == 256);
+
+}  // namespace fbx::shared

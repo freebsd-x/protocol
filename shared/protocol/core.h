@@ -248,7 +248,14 @@ enum class RenderMessageStatus : uint32_t {
     // Server→client: the compositor no longer reads this buffer, so the client may draw
     // into it again. buffer_index_ = the FrameReady's (pair count << 1 | buffer). Sent
     // only to a client that put kReleases in its SurfaceCreated's buffer_index_.
-    BufferReleased = 14
+    BufferReleased = 14,
+    // Server→client: the user asked to close the window (its close button, Super+Q).
+    // Sent in place of closing it to a client that asks to be asked (kAsksToClose).
+    // The client answers at once with a CloseRequested of its own ("got it"), then
+    // closes the window itself (SurfaceClosed) when it's ready, after asking about
+    // unsaved work, say, or doesn't. A client that hasn't answered when asked again
+    // three seconds or more later (it hangs) is closed anyway.
+    CloseRequested = 15
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock
@@ -312,6 +319,10 @@ constexpr uint32_t kReleases = 0x52454C31; // "REL1"
 // its buffers at logical size × scale and says the scale it drew at in each
 // FrameReady's stride_, in thousandths (0 is 1×). Its width_/height_ are the buffer's.
 constexpr uint32_t kScales = 0x53434C31; // "SCL1"
+
+// "Ask me before closing my window": a client says so in SurfaceCreated's geom_y_.
+// The compositor then sends it CloseRequested instead of closing it.
+constexpr uint32_t kAsksToClose = 0x41534B31; // "ASK1"
 
 // --- System Services Bus (XBus) Protocol ---
 

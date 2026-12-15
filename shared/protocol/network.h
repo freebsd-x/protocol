@@ -898,6 +898,9 @@ inline constexpr uint32_t kFetchScript = 16;
 // unused. The reply's body is "<page url>\ntext/plain\n" and, for a read,
 // "name=value; name=value" as document.cookie gives it.
 inline constexpr uint32_t kFetchDocCookie = 32;
+// From the compositor to xfetch only (an app's own is dropped): a host the app's bundle
+// names and the user allowed. https, public addresses, no redirects, nothing cached.
+inline constexpr uint32_t kFetchAppHost = 64;
 
 struct FetchRequest {
     uint32_t flags_;

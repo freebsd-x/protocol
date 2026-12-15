@@ -501,7 +501,8 @@ enum class KeyboardBacklightOpcode : uint32_t {
 struct KeyboardBacklightState {
     uint32_t enabled_;    // 1 = backlight on
     uint32_t brightness_; // 0–100 (%)
-    uint8_t  pad_[248];   // 4+4+248 = 256
+    uint32_t available_;  // 1 = this keyboard has a light the system can set
+    uint8_t  pad_[244];   // 4+4+4+244 = 256
 };
 static_assert(sizeof(KeyboardBacklightState) == 256);
 

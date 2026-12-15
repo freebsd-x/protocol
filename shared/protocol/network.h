@@ -606,47 +606,6 @@ struct FileSyncActionRequest {
 };
 static_assert(sizeof(FileSyncActionRequest) == 256);
 
-// ── Remote Desktop ─────────────────────────────────────────────────────────
-// com.freebsdx.RemoteDesktop — inbound and outbound RDP/VNC sessions.
-
-enum class RemoteDesktopSessionOpcode : uint32_t {
-    ListSessions   = 0x01, // uint32_t page → RemoteDesktopPage
-    Connect        = 0x02, // RemoteDesktopConnectRequest → ack
-    Disconnect     = 0x03, // RemoteDesktopSessionRequest{session_id_} → ack
-    SessionChanged = 0x04, // broadcast (no payload — shell re-fetches)
-};
-
-struct RemoteDesktopPage {
-    uint32_t page_;
-    uint32_t total_;
-    uint32_t has_more_;
-    uint32_t valid_;
-    uint32_t session_id_;
-    uint32_t protocol_;   // 0=RDP, 1=VNC
-    uint32_t direction_;  // 0=inbound, 1=outbound
-    uint32_t state_;      // 0=connecting, 1=connected, 2=disconnected
-    char     host_[64];
-    char     user_[32];
-    uint8_t  pad_[128];   // 32+64+32+128 = 256
-};
-static_assert(sizeof(RemoteDesktopPage) == 256);
-
-struct RemoteDesktopConnectRequest {
-    char     host_[128];
-    char     user_[64];
-    char     password_[48];
-    uint32_t protocol_;
-    uint32_t port_;       // 0 = default
-    uint8_t  pad_[8];     // 128+64+48+4+4+8 = 256
-};
-static_assert(sizeof(RemoteDesktopConnectRequest) == 256);
-
-struct RemoteDesktopSessionRequest {
-    uint32_t session_id_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(RemoteDesktopSessionRequest) == 256);
-
 // ── Wake-on-LAN ────────────────────────────────────────────────────────────
 // com.freebsdx.WakeOnLan — send magic packets and manage saved targets.
 
@@ -821,6 +780,13 @@ struct SavedWifiForgetRequest {
     uint8_t  pad_[224]; // 32+224 = 256
 };
 static_assert(sizeof(SavedWifiForgetRequest) == 256);
+
+// What SetAutoConnect and ForgetNetwork answer.
+struct SavedWifiResult {
+    uint32_t ok_;
+    char     message_[124];   // why not, for the person
+};
+static_assert(sizeof(SavedWifiResult) == 128);
 
 // ── Data Saver ───────────────────────────────────────────────────────────────
 // com.freebsdx.DataSaver — reduces background network usage system-wide.

@@ -453,7 +453,7 @@ static_assert(sizeof(ProcessKillRequest) <= 256);
 //   4. Eject: unmount(8) + usbconfig power-off on the given addr_.
 enum class UsbOpcode : uint32_t {
     ListDevices   = 0x01, // → paged UsbDevicePage
-    Eject         = 0x02, // UsbEjectRequest → ack (non-sandboxed)
+    Eject         = 0x02, // UsbEjectRequest → UsbEjectResult (shell only)
     DeviceAdded   = 0x03, // broadcast: UsbDevice
     DeviceRemoved = 0x04, // broadcast: UsbDevice (addr_ identifies device)
 };
@@ -482,6 +482,13 @@ struct UsbEjectRequest {
     uint8_t  pad_[252];
 };
 static_assert(sizeof(UsbEjectRequest) <= 256);
+
+// What Eject answers (com.freebsdx.Usb and com.freebsdx.UsbDevice).
+struct UsbEjectResult {
+    uint32_t ok_;             // 1 = it can be pulled out
+    char     message_[124];   // why not, for the person
+};
+static_assert(sizeof(UsbEjectResult) == 128);
 
 // ─── Cron Jobs ────────────────────────────────────────────────────────────────
 // com.freebsdx.CronJobs — read/enable/run crontab(5) entries for the current
@@ -619,37 +626,6 @@ struct StartupRemoveRequest {
     uint8_t  pad_[252];
 };
 static_assert(sizeof(StartupRemoveRequest) <= 256);
-
-// ── System Logs ───────────────────────────────────────────────────────────────
-// com.freebsdx.SysLog — paged access to recent syslog / dmesg entries.
-// Client filters by level client-side; server returns all levels per page.
-//
-// Flow:
-//   1. xshell calls GetEntries (with page number) on connect and every 5 s.
-//   2. Server tails /var/log/messages + dmesg, returns newest-first.
-//   3. No broadcast — client polls on its own schedule.
-
-enum class SyslogOpcode : uint32_t {
-    GetEntries = 0x01, // page (uint32) in payload → SyslogPage
-};
-
-// level_: "ERROR", "WARN", "INFO", "DEBUG" (null-terminated, ≤7 chars + NUL)
-struct SyslogEntry {            // 64 B — no uint64_t
-    uint32_t timestamp_;        // unix seconds
-    char     level_[8];         // "ERROR" / "WARN" / "INFO" / "DEBUG"
-    char     source_[16];       // process/subsystem name
-    char     message_[36];      // log line (truncated, null-terminated)
-};                              // 4+8+16+36 = 64
-static_assert(sizeof(SyslogEntry) == 64);
-
-struct SyslogPage {
-    uint32_t    page_;
-    uint32_t    total_;
-    uint32_t    count_;         // 0–3
-    uint32_t    has_more_;
-    SyslogEntry entries_[3];    // 3 × 64 = 192
-};                              // 16 + 192 = 208 ≤ 256
-static_assert(sizeof(SyslogPage) <= 256);
 
 // ── Mounted Volumes ───────────────────────────────────────────────────────────
 // com.freebsdx.MountedVolumes — df(1)-style snapshot of all mounted file
@@ -1336,7 +1312,7 @@ static_assert(sizeof(SysLogPageFlat) == 256);
 
 enum class UsbDeviceOpcode : uint32_t {
     ListDevices   = 0x01, // uint32_t page → UsbDevicePage
-    Eject         = 0x02, // UsbDeviceRequest{device_id_} → ack
+    Eject         = 0x02, // UsbDeviceRequest{device_id_} → UsbEjectResult
     DeviceChanged = 0x03, // broadcast (no payload — shell re-fetches)
 };
 

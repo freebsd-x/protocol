@@ -141,34 +141,6 @@ struct PowerProfilePage {
 };
 static_assert(sizeof(PowerProfilePage) == 256);
 
-// ─── Thermal ──────────────────────────────────────────────────────────────────
-// com.freebsdx.Thermal — sysctl coretemp / amdtemp / hw.acpi.thermal readings.
-//
-// Flow:
-//   1. xshell calls GetReadings on connect and every 5 s in the main loop.
-//   2. ThermalService reads sysctl hw.acpi.thermal.tz*.temperature and
-//      dev.cpu.*.temperature (coretemp/amdtemp) plus hw.acpi.fan.*.speed.
-//   3. Results arrive as paged ThermalPage messages (6 readings per page).
-enum class ThermalSensorOpcode : uint32_t {
-    GetReadings = 0x01, // → paged ThermalPage (temp zones + fan sensors)
-};
-
-struct ThermalReading {
-    char     label_[24];  // e.g. "CPU Core 0", "GPU", "Chassis", "Fan 0"
-    int32_t  temp_c_;     // °C; INT32_MIN if this row is fan-only
-    uint32_t fan_rpm_;    // RPM; 0 if not a fan sensor
-};
-static_assert(sizeof(ThermalReading) == 32);
-
-struct ThermalPage {
-    uint32_t       page_;
-    uint32_t       total_;
-    uint32_t       count_;       // readings in this page (0–6)
-    uint32_t       has_more_;
-    ThermalReading readings_[6]; // 6 × 32 = 192 bytes
-};
-static_assert(sizeof(ThermalPage) <= 256);
-
 // ─── Battery Drain ────────────────────────────────────────────────────────────
 // com.freebsdx.BatteryDrain — per-app energy-impact breakdown via powerd(8).
 //
@@ -285,11 +257,11 @@ struct EnergyPage {
 static_assert(sizeof(EnergyPage) <= 256);
 
 // ── Thermal Monitor ────────────────────────────────────────────────────────
-// com.freebsdx.Thermal — CPU/GPU/NVMe thermal zones and fan control.
+// com.freebsdx.Thermal — CPU and ACPI temperatures.
 
 enum class ThermalOpcode : uint32_t {
     GetZones     = 0x01, // uint32_t page → ThermalZonePage
-    SetFanMode   = 0x02, // ThermalFanRequest → ack
+    // 0x02 was SetFanMode: there is no fan control to set.
     ZonesChanged = 0x03, // broadcast: ThermalZonePage (page=0)
 };
 
@@ -308,13 +280,6 @@ struct ThermalZonePage {
 };
 static_assert(sizeof(ThermalZonePage) == 256);
 
-struct ThermalFanRequest {
-    uint32_t zone_id_;
-    uint32_t fan_mode_;
-    uint32_t fan_pct_;
-    uint8_t  pad_[244];    // 12+244 = 256
-};
-static_assert(sizeof(ThermalFanRequest) == 256);
 
 // ── Fast Charging ───────────────────────────────────────────────────────────
 // com.freebsdx.FastCharging — battery fast-charge mode toggle.

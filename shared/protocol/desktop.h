@@ -727,6 +727,7 @@ enum class ClipboardHistoryOpcode : uint32_t {
     Pin            = 0x03,  // ClipHistoryIdRequest    → ClipHistoryStatusResponse
     Unpin          = 0x04,  // ClipHistoryIdRequest    → ClipHistoryStatusResponse
     HistoryChanged = 0x05,  // broadcast: entry added, pinned, or cleared
+    Copy           = 0x06,  // ClipHistoryIdRequest    → ClipHistoryStatusResponse: its whole text, on the clipboard
 };
 
 struct ClipHistoryEntry {         // 208 bytes
@@ -867,35 +868,6 @@ struct DockSettings {
     uint8_t  pad_[244];  // 4+4+4+244 = 256
 };
 static_assert(sizeof(DockSettings) == 256);
-
-// ── Clipboard History ──────────────────────────────────────────────────────
-// com.freebsdx.ClipHistory — persistent clipboard entry ring.
-
-enum class ClipHistoryOpcode : uint32_t {
-    ListEntries = 0x01, // uint32_t page → ClipHistoryPageFlat
-    PasteEntry  = 0x02, // ClipHistorySelectRequest{index_} → ack
-    Clear       = 0x03, // → ack
-    EntryAdded  = 0x04, // broadcast: ClipHistoryPageFlat (newest entry)
-};
-
-struct ClipHistoryPageFlat {
-    uint32_t page_;
-    uint32_t total_;
-    uint32_t has_more_;
-    uint32_t valid_;
-    uint32_t index_;       // 0 = newest
-    uint32_t timestamp_;
-    uint32_t byte_len_;    // original byte length
-    char     preview_[220]; // UTF-8 preview, NUL-terminated
-    uint8_t  pad_[8];      // 28+220+8 = 256
-};
-static_assert(sizeof(ClipHistoryPageFlat) == 256);
-
-struct ClipHistorySelectRequest {
-    uint32_t index_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(ClipHistorySelectRequest) == 256);
 
 // ── Accessibility ──────────────────────────────────────────────────────────
 // com.freebsdx.Accessibility — system-wide a11y feature toggles.

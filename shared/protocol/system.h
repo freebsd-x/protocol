@@ -25,7 +25,7 @@ struct ConfigValue {
 
 enum class SystemOpcode : uint32_t {
     GetStats = 0x01,
-    Shutdown = 0x02 // New: Administrative shutdown
+    Shutdown = 0x02 // powers the computer off (the shell and Settings only)
 };
 
 // ─── Multi-Seat ──────────────────────────────────────────────────────────────

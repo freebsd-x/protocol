@@ -138,11 +138,12 @@ enum class InputEventType : uint32_t {
     GesturePinchEnd    = 25,
 
     // ── IME / Composition (compositor → focused app) ─────────────────────────
-    // UTF-8 payload encoding shared by ImePreedit and ImeCommit:
+    // UTF-8 payload encoding shared by ImePreedit and ImeCommit (shared/ime_text.h
+    // writes and reads it; text over 8 bytes comes in parts):
     //   value_a_ = bytes 0-3 of UTF-8 string (raw byte view of int32_t)
     //   value_b_ = bytes 4-7 of UTF-8 string
-    //   modifiers_ = byte length (0 = empty / clear for ImePreedit)
-    //   char_value_ = 0 (unused)
+    //   modifiers_ = byte length (0 = empty / clear for ImePreedit), | 0x100: more follows
+    //   char_value_ = ImeCommit: how many bytes before the caret it replaces
     ImePreedit = 26, // update inline composition display; modifiers_=0 clears preedit
     ImeCommit  = 27, // insert committed UTF-8 text into the focused text field
 
@@ -206,6 +207,10 @@ enum class InputEventType : uint32_t {
     // Compositor → Wayland bridge: the pointer is now over this surface (value_a_;
     // 0 = none of yours). Its MouseMoves are relative to that surface's origin.
     PointerSurface = 46,
+
+    // Input method → the focused field: what's before the caret, and where is it on
+    // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.
+    ImeQuery = 47,
 };
 
 struct InputMessage {

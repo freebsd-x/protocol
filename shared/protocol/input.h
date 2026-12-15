@@ -12,7 +12,17 @@ namespace fbx::shared {
 enum class IMEOpcode : uint32_t {
     Activate   = 0x01, // app → server: text field gained focus; payload: IMEActivateRequest
     Deactivate = 0x02, // app → server: text field lost focus (no payload)
+    Context    = 0x03, // app → server: the answer to ImeQuery; payload: IMEContext
 };
+
+struct IMEContext {
+    uint32_t query_;           // the question's number
+    float    x_, y_, height_;  // the caret, in the window
+    uint32_t selected_;        // 1: text_ is what's selected, else what's before the caret
+    uint32_t bytes_;
+    char     text_[232];       // UTF-8, whole characters: the end of it, if it's longer
+};
+static_assert(sizeof(IMEContext) == 256);
 
 struct IMEActivateRequest {
     // 0 = passthrough (Latin / no conversion)
@@ -184,7 +194,27 @@ enum class ImOpcode : uint32_t {
     ListMethods   = 0x01, // uint32_t page → ImPage
     SetActive     = 0x02, // ImSetRequest →
     MethodChanged = 0x03, // broadcast (no payload — shell re-polls)
+    // The list of choices (Hanja): to the shell alone, its rows and then the list.
+    ChoiceRow     = 0x04, // ImChoiceRow
+    Choices       = 0x05, // ImChoices; no rows: put it away
+    Choose        = 0x06, // shell → server, uint32_t row: one was clicked
 };
+
+struct ImChoiceRow {
+    uint32_t row_;
+    char     text_[64];
+    char     note_[188];   // what it means
+};
+static_assert(sizeof(ImChoiceRow) == 256);
+
+struct ImChoices {
+    uint32_t rows_;            // on this page, at most 9
+    uint32_t selected_;        // row
+    uint32_t page_, pages_;    // from 0
+    float    x_, y_, height_;  // the caret, on the screen
+    uint8_t  pad_[228];
+};
+static_assert(sizeof(ImChoices) == 256);
 
 struct ImEntry {
     char     name_[40]; // e.g. "fcitx5-mozc", "ibus-hangul", "us-qwerty"

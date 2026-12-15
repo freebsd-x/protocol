@@ -475,6 +475,15 @@ enum class AccessibilityOpcode : uint32_t {
     Announce    = 0x03,  // app → server: UTF-8 text to speak; broadcast to subscribers
     UpdateTree  = 0x04,  // app → server: one page of the semantic tree (paged)
     QueryTree   = 0x05,  // screen reader → server: request stored tree for focused surface
+    // app → server: the user's preferences apps follow (AccessibilityPreferences
+    // back). Also broadcast, with the same payload, whenever one changes.
+    Preferences = 0x06,
+};
+
+// What every app follows from the accessibility settings: xkit applies them.
+struct AccessibilityPreferences {
+    uint32_t text_size_;       // 0 small, 1 normal, 2 large, 3 larger (text ×0.875/1/1.25/1.5)
+    uint32_t reduce_motion_;   // 1: no animated movement (scrolling jumps, springs land)
 };
 
 // Announcement message: spoken text pushed by app or compositor on focus/state change.

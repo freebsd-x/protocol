@@ -304,6 +304,15 @@ constexpr uint32_t kResizes = 0x52535A31; // "RSZ1"
 // kReleases (which frees nothing): from then on the client waits, from its first frames.
 constexpr uint32_t kReleases = 0x52454C31; // "REL1"
 
+// "I draw at the display's scale" (HiDPI): a client says so in SurfaceCreated's (or
+// ShellSurfaceCreated's) geom_x_. A compositor that tells it the scale answers with
+// SurfaceReady's geom_x_ = kScales and damage_x_ = the scale (1.5 = 150%), and sends
+// it a ConfigureRequest the same way (geom_x_, damage_x_; width_/height_ the window's
+// size) when the scale changes. Sizes and positions stay logical; such a client draws
+// its buffers at logical size × scale and says the scale it drew at in each
+// FrameReady's stride_, in thousandths (0 is 1×). Its width_/height_ are the buffer's.
+constexpr uint32_t kScales = 0x53434C31; // "SCL1"
+
 // --- System Services Bus (XBus) Protocol ---
 
 constexpr uint32_t XBUS_MAGIC = 0x58425553; // "XBUS"

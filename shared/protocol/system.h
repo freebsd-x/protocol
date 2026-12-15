@@ -262,14 +262,11 @@ static_assert(sizeof(CrashDeleteRequest) <= 256);
 //
 // Flow:
 //   1. xshell calls ListUpdates(page=0) on connect to populate the panel.
-//   2. UpdateAll triggers an async `pkg upgrade -y`; UpdateFinished broadcast
-//      signals completion.
-//   3. HoldPackage marks a package to be skipped by UpdateAll.
+// Information only: they're upgraded with pkg(8).
 
 enum class PackageOpcode : uint32_t {
     ListUpdates    = 0x01, // page in payload[0..3] → PackagePage
-    UpdateAll      = 0x02, // no payload; async — UpdateFinished broadcast on done
-    HoldPackage    = 0x03, // payload: PackageHoldRequest (no response)
+    // 0x02, 0x03: update all and hold, which never did anything.
     UpdateStarted  = 0x04, // broadcast: no payload
     UpdateFinished = 0x05, // broadcast: no payload (re-poll ListUpdates)
 };
@@ -294,11 +291,7 @@ struct PackagePage {
 };
 static_assert(sizeof(PackagePage) <= 256);
 
-struct PackageHoldRequest {
-    uint32_t pkg_id_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(PackageHoldRequest) <= 256);
+
 
 // ─── System Services (com.freebsdx.Services) ─────────────────────────────────
 // Exposes rc(8)-managed daemon status for key system services.
@@ -400,11 +393,9 @@ static_assert(sizeof(FontStatusResponse) == 256);
 //      UpdatesAvailable so any other client can react.
 //   4. When count > 0 xshell shows a badge on the taskbar updates button and
 //      posts a notification. Clicking the button launches AppManager.
-//   5. ApplyUpdate: service creates a ZFS BE, fetches+extracts update.txz, then
-//      activates the BE. Reboot is required; a notification prompts the user.
 enum class UpdateOpcode : uint32_t {
     CheckForUpdates  = 0x01, // (no payload) → UpdateAvailableState; forks pkg check
-    ApplyUpdate      = 0x02, // (no payload) fire-and-forget; ZFS BE update, reboot needed
+    // 0x02: apply an update, which never did anything (see PkgOpcode::InstallDesktop).
     UpdatesAvailable = 0x03, // broadcast: UpdateAvailableState (emitted after each check)
 };
 
@@ -816,22 +807,41 @@ static_assert(sizeof(PrintCancelRequest) <= 256);
 // ── Package Updates ───────────────────────────────────────────────────────────
 // com.freebsdx.PkgUpdates — pending pkg(8) upgrades.
 // Compositor runs `pkg version -l '<'` (rate-limited, cached 30 s).
-// InstallPackage / InstallAll spawn `pkg upgrade [-y] <name>` in a PTY.
-// Broadcast UpdatesChanged fires when the pkg database is refreshed.
+// The list is information: the system's packages are upgraded with pkg(8). FreeBSD-X
+// itself is checked and updated from here, by the root daemon (xsessiond runs
+// freebsdx-update), from its own signed repository.
 //
 // Flow:
 //   1. xshell polls ListUpdates every 30 s (paged).
-//   2. User clicks Install → InstallPackage or InstallAll → compositor runs upgrade.
-//   3. Compositor broadcasts UpdatesChanged → xshell re-polls.
-//   4. User clicks Check → CheckNow → compositor forces a pkg refresh.
+//   2. Check → CheckNow, Update → InstallDesktop: started, answered with the state.
+//   3. DesktopChanged is broadcast as it goes on, UpdatesChanged when it's done.
 
 enum class PkgOpcode : uint32_t {
     ListUpdates     = 0x01, // uint32_t page → PkgUpdatePage
-    InstallPackage  = 0x02, // PkgInstallRequest →
-    InstallAll      = 0x03, // (empty) →
-    CheckNow        = 0x04, // (empty) → triggers UpdatesChanged broadcast when done
+    // 0x02, 0x03: installing other packages, which never did anything.
+    CheckNow        = 0x04, // (empty) → DesktopUpdateState
     UpdatesChanged  = 0x05, // broadcast (no payload — shell re-polls)
+    GetDesktop      = 0x06, // (empty) → DesktopUpdateState
+    InstallDesktop  = 0x07, // (empty) → DesktopUpdateState
+    DesktopChanged  = 0x08, // broadcast: DesktopUpdateState
 };
+
+enum class DesktopUpdate : uint32_t {
+    Unknown = 0,   // not checked since the machine started
+    UpToDate, Available, Checking, Installing,
+    Restart,       // installed: the running desktop is still the old one
+    Failed,        // note_ says why
+};
+
+struct DesktopUpdateState {
+    DesktopUpdate state_;
+    uint32_t      pad_;
+    int64_t       when_;          // of the last check or install, seconds since 1970
+    char          installed_[40];
+    char          available_[40];
+    char          note_[160];
+};
+static_assert(sizeof(DesktopUpdateState) == 256);
 
 struct PkgUpdateEntry {
     char     name_[40];    // package name
@@ -847,14 +857,9 @@ struct PkgUpdatePage {
     uint32_t      count_;
     uint32_t      has_more_;
     PkgUpdateEntry entries_[2]; // 16 + 2×80 = 176 ≤ 256
+    int64_t        list_time_;  // how old pkg's list of versions is (0: there is none)
 };
 static_assert(sizeof(PkgUpdatePage) <= 256);
-
-struct PkgInstallRequest {
-    char    name_[64];   // package name to upgrade
-    uint8_t pad_[192];
-};
-static_assert(sizeof(PkgInstallRequest) == 256);
 
 // ── ZFS Pool Health ───────────────────────────────────────────────────────────
 // com.freebsdx.ZfsPools — live ZFS pool status via libzfs / zpool(8).

@@ -13,7 +13,7 @@ enum class PortalOpcode : uint32_t {
     RequestCamera = 0x03,
     Handshake = 0x04,
     ListDir = 0x05,    // List a directory: DirListRequest → DirListing
-    ZfsRollback = 0x06, // Roll back a ZFS dataset to a snapshot: ZfsActionRequest → ZfsActionResponse
+    ZfsRollback = 0x06, // refused: it took the whole dataset back (a snapshot can be opened instead)
     ZfsSnapshot = 0x07, // Create a new ZFS snapshot of the current directory: ZfsActionRequest → ZfsActionResponse
 };
 

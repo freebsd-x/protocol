@@ -415,7 +415,7 @@ static_assert(sizeof(UpdateAvailableState) <= 256);
 //      escalates to SIGKILL (non-sandboxed, uid-gated by the service).
 enum class ProcessOpcode : uint32_t {
     ListTop = 0x01, // → paged ProcessPage sorted by CPU% descending
-    Kill    = 0x02, // ProcessKillRequest → ack (non-sandboxed)
+    Kill    = 0x02, // ProcessKillRequest → ProcessKillResult (the shell and Task Manager)
 };
 
 struct ProcessEntry {
@@ -423,7 +423,9 @@ struct ProcessEntry {
     uint32_t pid_;
     uint32_t cpu_pct10_;   // CPU% × 10  (e.g. 125 = 12.5 %)
     uint32_t rss_kb_;      // resident set size in KB
-    uint8_t  pad_[20];
+    char     user_[16];    // its owner's name
+    uint8_t  state_;       // ki_stat (SRUN, SSLEEP, …)
+    uint8_t  pad_[3];
 };
 static_assert(sizeof(ProcessEntry) == 64);
 
@@ -442,6 +444,12 @@ struct ProcessKillRequest {
     uint8_t  pad_[248];
 };
 static_assert(sizeof(ProcessKillRequest) <= 256);
+
+struct ProcessKillResult {
+    uint32_t ok_;
+    char     message_[124];  // why not, in words for the user
+};
+static_assert(sizeof(ProcessKillResult) == 128);
 
 // ─── USB Devices ──────────────────────────────────────────────────────────────
 // com.freebsdx.Usb — usbconfig(8) / devd(8) integration for hot-plug events.

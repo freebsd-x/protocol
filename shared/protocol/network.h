@@ -152,6 +152,13 @@ struct VpnImportRequest {
 };
 static_assert(sizeof(VpnImportRequest) == 256);
 
+struct VpnImportResult {    // (begins as VpnStatus does)
+    uint32_t failed_;        // 0xFFFFFFFF if it wasn't added
+    char     interface_[16]; // the name it got
+    char     message_[236];  // why not
+};
+static_assert(sizeof(VpnImportResult) == 256);
+
 // ─── Remote Desktop (VNC/RFB) ─────────────────────────────────────────────────
 // com.freebsdx.RemoteDesktop — built-in RFB 3.8 server on TCP port 5900.
 // Screen captured via ScreenshotService; input injected back into compositor.

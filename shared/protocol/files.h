@@ -12,7 +12,7 @@ namespace fbx::shared {
 // to its window unasked (transaction 0).
 
 enum class FilesOpcode : uint32_t {
-    List      = 0x01,   // [folder] → fd: FilesEntry records (count_ of them)
+    List      = 0x01,   // FilesList; [folder] → fd: FilesEntry records (count_ of them)
     ListTrash = 0x02,   // nothing → the same, the latest first
     Places    = 0x03,   // nothing → fd: for each drive its name, its path, "1" if it can be changed
     Rename    = 0x04,   // [item, new name]
@@ -25,7 +25,13 @@ enum class FilesOpcode : uint32_t {
     Event     = 0x10,   // → the app
 };
 
-enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5 };
+// Undo: the last rename, new folder, copy, move or move to the Trash of the same window.
+// What was copied goes to the Trash; what has changed since, or whose old place is taken,
+// stays as it is and can be tried again. Putting back and emptying the Trash can't be
+// undone, and what was done before them can't either then.
+enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5, Undo = 6 };
+
+struct FilesList { uint32_t hidden_; };      // 1: also what starts with a dot
 
 struct FilesJob { FilesVerb verb_; };
 struct FilesAnswer {
@@ -60,7 +66,7 @@ struct FilesEvent {
     FilesEventKind kind_;
     uint64_t       bytes_, total_;
     uint32_t       item_, items_;
-    uint32_t       folder_;      // Question: the one in the way is a folder
+    uint32_t       folder_;      // Question: the one in the way is a folder. Done: there's something to undo
     uint32_t       failed_;      // Done: how many couldn't be
     char           text_[216];   // Progress, Question: the item's name; Done: what came of it
 };

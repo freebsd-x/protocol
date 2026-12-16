@@ -14,4 +14,5 @@
 #include "shared/protocol/security.h"
 #include "shared/protocol/desktop.h"
 #include "shared/protocol/apps.h"
+#include "shared/protocol/app_settings.h"
 #include "shared/protocol/system.h"

@@ -692,6 +692,11 @@ enum class FileChooserOpcode : uint32_t {
     SaveFd    = 0x08,  // app → service: writable, created if new, contents kept
 };
 
+// Filters for choosing a folder: only folders are listed, or files too, either may be
+// chosen. With nothing selected, "Choose" takes the folder shown.
+inline constexpr const char kPickFolder[] = "inode/directory";
+inline constexpr const char kPickAny[]    = "*/*,inode/directory";
+
 // Sent by app for OpenFile/OpenFiles/SaveFile; reused as Show broadcast payload.
 // 256 bytes.
 struct FileChooserRequest {

@@ -1,0 +1,69 @@
+#pragma once
+
+#include <cstdint>
+
+namespace fbx::shared {
+
+// ── Files — com.freebsdx.Files ────────────────────────────────────────────────
+// What the Files app does to files, outside its sandbox (xserver/file_ops.h has the
+// rules). That app alone may ask. Paths are as long as they are, so what's asked for
+// comes as text in anonymous shared memory, each piece ended by a NUL, and so do lists.
+// Every request gets a FilesReply; a job then tells how it goes in FilesEvents, sent
+// to its window unasked (transaction 0).
+
+enum class FilesOpcode : uint32_t {
+    List      = 0x01,   // [folder] → fd: FilesEntry records (count_ of them)
+    ListTrash = 0x02,   // nothing → the same, the latest first
+    Places    = 0x03,   // nothing → fd: for each drive its name, its path, "1" if it can be changed
+    Rename    = 0x04,   // [item, new name]
+    NewFolder = 0x05,   // [parent, name] → text_: the name it got
+    Start     = 0x06,   // FilesJob; [folder to (copy, move), item, item…] → job_
+    Answer    = 0x07,   // FilesAnswer: to a Question
+    Cancel    = 0x08,   // FilesAnswer (job_): stop. Its Done still comes
+    Hold      = 0x09,   // FilesJob (copy or move); [item…]: to be pasted, in any Files window
+    Held      = 0x0a,   // nothing → fd: [item…]; job_: the verb, 0 if nothing's held
+    Event     = 0x10,   // → the app
+};
+
+enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5 };
+
+struct FilesJob { FilesVerb verb_; };
+struct FilesAnswer {
+    uint32_t job_;
+    uint32_t choice_;        // 1 replace (the old one goes to the Trash), 2 keep both, 3 skip, 4 stop
+    uint32_t for_all_;       // and the same for the rest
+};
+
+struct FilesReply {
+    int32_t  error_;         // 0 or an errno; then text_ says it in words
+    uint32_t count_;
+    uint32_t job_;
+    uint32_t pad_;
+    char     text_[240];
+};
+static_assert(sizeof(FilesReply) == 256);
+
+// In a list: this, then the name, its path and where it was, each ended by a NUL (the
+// last two empty but in the Trash).
+struct FilesEntry {
+    int64_t  size_;
+    int64_t  mtime_;
+    uint8_t  kind_;          // 0 file, 1 folder, 2 something else
+    uint8_t  link_;
+    uint8_t  pad_[6];
+};
+static_assert(sizeof(FilesEntry) == 24);
+
+enum class FilesEventKind : uint32_t { Progress = 1, Question = 2, Done = 3 };
+struct FilesEvent {
+    uint32_t       job_;
+    FilesEventKind kind_;
+    uint64_t       bytes_, total_;
+    uint32_t       item_, items_;
+    uint32_t       folder_;      // Question: the one in the way is a folder
+    uint32_t       failed_;      // Done: how many couldn't be
+    char           text_[216];   // Progress, Question: the item's name; Done: what came of it
+};
+static_assert(sizeof(FilesEvent) == 256);
+
+}  // namespace fbx::shared

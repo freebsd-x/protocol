@@ -37,19 +37,51 @@ struct BookmarkRequest {
 static_assert(sizeof(BookmarkRequest) == 256);
 
 // ─── Calendar ─────────────────────────────────────────────────────────────────
-// com.freebsdx.Calendar — per-user event store in ~/.freebsdx-calendar.
+// com.freebsdx.Calendar — the user's events, in ~/.freebsdx/calendar.
+//
+// A whole event (shared/personal_data.h: long texts, how it repeats) travels as text in
+// shared memory that comes with the message. The fixed structs hold what a small list
+// shows: one day an event is on, its texts cut to fit.
 //
 enum class CalendarOpcode : uint32_t {
-    AddEvent    = 0x01, // CalendarEvent (id_=0) → ack (id_ filled in)
-    UpdateEvent = 0x02, // CalendarEvent (id_ set) → ack
-    DeleteEvent = 0x03, // CalendarDeleteRequest → ack
+    AddEvent    = 0x01, // CalendarEvent, or (with memory) the whole event → CalendarSaved
+    UpdateEvent = 0x02, // CalendarChange + memory: the whole event → CalendarSaved
+    DeleteEvent = 0x03, // CalendarChange → CalendarSaved
     ListEvents  = 0x04, // CalendarListRequest → CalendarEventPage stream
     EventPage   = 0x05, // compositor → client: one event per page
     ImportIcs   = 0x06, // CalendarImportRequest (path) → CalendarImportResult
     EventReminder = 0x07, // compositor → client broadcast: upcoming event
+    EventsIn    = 0x08, // CalendarDays → CalendarSaved (id_: how many) + memory: the whole
+                        // events, each with "on=" the day, one for every day they're on
+    ExportIcs   = 0x09, // → CalendarSaved (id_: how many) + memory: an .ics file
+    Changed     = 0x0A, // compositor → client broadcast: look again
 };
 
-// Used for AddEvent and UpdateEvent requests.
+// Which event, and of one that repeats whether only the time on that day is meant: that
+// one is then an event of its own (or gone), and the others stay as they are.
+struct CalendarChange {
+    uint32_t id_;
+    uint32_t only_day_;      // 1 = only the one on day_
+    int32_t  day_;           // the day it was seen on, in days since 1970-01-01: put on another,
+                             // a whole series goes as much later or earlier
+    uint8_t  pad_[244];
+};
+static_assert(sizeof(CalendarChange) == 256);
+
+struct CalendarDays {
+    int32_t from_, to_;      // days since 1970-01-01, both included; at most 400
+    uint8_t pad_[248];
+};
+static_assert(sizeof(CalendarDays) == 256);
+
+struct CalendarSaved {
+    uint32_t id_;            // 0: there's no such event
+    uint32_t ok_;            // 1 = done, and on the disk
+    uint8_t  pad_[248];
+};
+static_assert(sizeof(CalendarSaved) == 256);
+
+// A short event to add (one day, no repeat).
 struct CalendarEvent {
     uint32_t id_;            // 4  — 0 for new events; server fills on add
     uint16_t year_;          // 2
@@ -92,12 +124,6 @@ struct CalendarEventPage {
 };
 static_assert(sizeof(CalendarEventPage) == 256);
 
-struct CalendarDeleteRequest {
-    uint32_t event_id_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(CalendarDeleteRequest) == 256);
-
 struct CalendarListRequest {
     uint16_t year_;   // 0 = all years
     uint8_t  month_;  // 0 = all months
@@ -115,7 +141,9 @@ static_assert(sizeof(CalendarImportRequest) == 256);
 
 struct CalendarImportResult {
     uint32_t imported_;  // number of events successfully imported
-    uint8_t  pad_[252];
+    uint32_t simplified_; // of them, those that are here less than they were (a rule or
+                          // a length Calendar doesn't have): their first day only
+    uint8_t  pad_[248];
 };
 static_assert(sizeof(CalendarImportResult) == 256);
 
@@ -205,27 +233,23 @@ static_assert(sizeof(CameraRecordResult) == 256);
 
 // ─── Contacts / Address Book (com.freebsdx.Contacts) ──────────────────────────
 // Personal contact storage with vCard (.vcf) import.
-// Persistence: ~/.freebsdx-contacts (pipe-separated rows).
+// Persistence: ~/.freebsdx/contacts.
 //
-// Flow:
-//   app → Add(ContactEntry id_=0) → ContactEntry with assigned id_
-//   app → Update(ContactEntry id_ set) → ContactEntry echoed
-//   app → Delete(ContactsIdRequest) → ContactsStatusResponse
-//   app → Get(ContactsIdRequest) → ContactEntry
-//   app → List(ContactsPageRequest) → ContactsListPage
-//   app → Search(ContactsSearchRequest page+query) → ContactsListPage
-//   app → ImportVCard(ContactsImportRequest path) → ContactsStatusResponse(count)
-//   [write] → service broadcasts ContactChanged
+// A whole contact (shared/personal_data.h: every number and address) travels as text in
+// shared memory that comes with the message; ContactEntry holds what a small list shows,
+// cut to fit, with the first number and address.
 
 enum class ContactsOpcode : uint32_t {
-    Add            = 0x01,  // ContactEntry (id_=0)         → ContactEntry (id_ assigned)
-    Update         = 0x02,  // ContactEntry (id_ set)        → ContactEntry echoed
+    Add            = 0x01,  // memory: the contact           → ContactsStatusResponse (id_)
+    Update         = 0x02,  // memory: the contact (its id)  → ContactsStatusResponse (id_)
     Delete         = 0x03,  // ContactsIdRequest             → ContactsStatusResponse
     Get            = 0x04,  // ContactsIdRequest             → ContactEntry
     List           = 0x05,  // ContactsPageRequest           → ContactsListPage
     Search         = 0x06,  // ContactsSearchRequest         → ContactsListPage
-    ImportVCard    = 0x07,  // ContactsImportRequest         → ContactsStatusResponse
+    ImportVCard    = 0x07,  // a file, or ContactsImportRequest → ContactsStatusResponse
     ContactChanged = 0x08,  // broadcast: added/updated/deleted
+    ListAll        = 0x09,  // → ContactsStatusResponse + memory: all of them
+    ExportVCard    = 0x0A,  // ContactsIdRequest (0 = all)   → ContactsStatusResponse + memory: a .vcf file
 };
 
 // One contact record — fits as a ListPage entry (240 bytes leaves 16 for header).
@@ -281,26 +305,30 @@ static_assert(sizeof(ContactsImportRequest) == 256);
 // Response to Add/Update/Delete/ImportVCard.
 struct ContactsStatusResponse {   // 256 bytes
     uint32_t success_;    // 1 = ok
-    uint32_t count_;      // imported count (ImportVCard) or remaining total
-    uint8_t  _pad[248];
+    uint32_t count_;      // how many: imported, left, in the memory
+    uint32_t id_;         // which, after Add and Update; 0: there's no such contact
+    uint8_t  _pad[244];
 };
 static_assert(sizeof(ContactsStatusResponse) == 256);
 
 // ─── Notes / Quick-note scratchpad ────────────────────────────────────────────
 // Service name: "com.freebsdx.Notes"
-// Body is limited to 164 bytes at the protocol level; the service persists
-// exactly what the struct carries.  Titles are limited to 60 bytes.
+// A whole note (up to 1 MB, shared/personal_data.h) travels as text in shared memory that
+// comes with the message; NoteEntry holds what a small card shows, cut to fit.
+// Persistence: ~/.freebsdx/notes/<id>.note.
 // Colors: 0=default, 1=yellow, 2=green, 3=blue, 4=pink.
 
 enum class NotesOpcode : uint32_t {
-    Add         = 0x01,  // payload: NoteEntry (id_=0, service assigns)  → NotesStatusResponse
-    Update      = 0x02,  // payload: NoteEntry                           → NotesStatusResponse
+    Add         = 0x01,  // memory: the note                             → NotesStatusResponse
+    Update      = 0x02,  // memory: the note (its id)                    → NotesStatusResponse
     Delete      = 0x03,  // payload: NotesIdRequest                      → NotesStatusResponse
-    Get         = 0x04,  // payload: NotesIdRequest                      → NotesListPage (count=1)
+    Get         = 0x04,  // payload: NotesIdRequest                      → NotesStatusResponse + memory: the note
     List        = 0x05,  // payload: NotesPageRequest                    → NotesListPage
     Search      = 0x06,  // payload: NotesSearchRequest                  → NotesListPage
     Pin         = 0x07,  // payload: NotesIdRequest                      → NotesStatusResponse
     Unpin       = 0x08,  // payload: NotesIdRequest                      → NotesStatusResponse
+    ListAll     = 0x09,  // payload: NotesSearchRequest ("" = all)       → NotesStatusResponse (id_: how many)
+                         //   + memory: the notes, of each body only the line to show in a list
     NoteChanged = 0xFF   // broadcast: no payload
 };
 
@@ -345,8 +373,8 @@ struct NotesSearchRequest { // 256 bytes
 static_assert(sizeof(NotesSearchRequest) == 256);
 
 struct NotesStatusResponse { // 256 bytes
-    uint32_t success_;
-    uint32_t id_;    // assigned id on Add; 0 otherwise
+    uint32_t success_;   // 1 = done, and on the disk
+    uint32_t id_;        // which; 0: there's no such note
     uint8_t  _pad[248];
 };
 static_assert(sizeof(NotesStatusResponse) == 256);

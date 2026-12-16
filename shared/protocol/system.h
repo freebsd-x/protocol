@@ -411,21 +411,24 @@ static_assert(sizeof(UpdateAvailableState) <= 256);
 // Flow:
 //   1. xshell polls ListTop every 5 s alongside thermal/connections.
 //   2. ProcessService reads /proc or sysctl kern.proc.all, sorts by CPU%.
-//   3. Kill sends SIGTERM; if the process is still present after 2 s it
-//      escalates to SIGKILL (non-sandboxed, uid-gated by the service).
+//   3. Kill sends SIGTERM, or SIGKILL when that's what is asked for; the system
+//      lets it reach only the user's own.
 enum class ProcessOpcode : uint32_t {
     ListTop = 0x01, // → paged ProcessPage sorted by CPU% descending
     Kill    = 0x02, // ProcessKillRequest → ProcessKillResult (the shell and Task Manager)
+    GetLoad = 0x03, // → SystemLoad: what the processor, disks and network have done so far
 };
 
 struct ProcessEntry {
-    char     name_[32];    // process name (comm, NUL-terminated)
+    char     name_[32];    // its name (comm); a desktop app's as the user knows it ("Text Editor")
     uint32_t pid_;
     uint32_t cpu_pct10_;   // CPU% × 10  (e.g. 125 = 12.5 %)
     uint32_t rss_kb_;      // resident set size in KB
     char     user_[16];    // its owner's name
     uint8_t  state_;       // ki_stat (SRUN, SSLEEP, …)
-    uint8_t  pad_[3];
+    uint8_t  mine_;        // 1: the user's own, so it can be ended
+    uint8_t  app_;         // 1: a desktop app
+    uint8_t  pad_[1];
 };
 static_assert(sizeof(ProcessEntry) == 64);
 
@@ -450,6 +453,16 @@ struct ProcessKillResult {
     char     message_[124];  // why not, in words for the user
 };
 static_assert(sizeof(ProcessKillResult) == 128);
+
+// Totals since the computer started: two of them, and the time between, are a speed.
+struct SystemLoad {
+    uint64_t at_ms_;                       // when (a clock that never goes back)
+    uint64_t cpu_busy_, cpu_all_;          // ticks of all the processors
+    uint64_t disk_read_, disk_written_;    // bytes, of all the disks
+    uint64_t net_in_, net_out_;            // bytes, of the network cards
+    uint64_t mem_used_, mem_all_;          // bytes, now
+};
+static_assert(sizeof(SystemLoad) == 72);
 
 // ─── USB Devices ──────────────────────────────────────────────────────────────
 // com.freebsdx.Usb — usbconfig(8) / devd(8) integration for hot-plug events.

@@ -54,24 +54,25 @@ struct ZfsActionResponse {
 }; // 256 bytes
 static_assert(sizeof(ZfsActionResponse) == 256);
 
-// ─── Print Portal ─────────────────────────────────────────────────────────────
-// Service: com.freebsdx.Print
-// Backend: CUPS via lpstat / lp / cancel CLI tools.
+// ─── Printing ─────────────────────────────────────────────────────────────────
+// Service: com.freebsdx.Print (CUPS, through lpstat and lp).
 //
-// Flow:
-//   1. App calls ListPrinters → receives one PrinterListPage per printer.
-//   2. App calls PrintFile with a PrintRequest → receives PrintResponse with job_id.
-//   3. App polls GetJobStatus with job_id → PrintJobStatus.
-//   4. App calls CancelJob to abort.
-//   ShowDialog: portal picks default printer and submits immediately (sandbox-safe).
+// No app prints by itself. It asks (Ask), the desktop shows its print window (Show), and
+// only once the user has pressed Print there (Answer) may that app hand over one document
+// (Submit: a PDF in shared memory, as the message's descriptor). Ask's reply comes with
+// the answer and says which paper and pages to make. "Save as PDF" is answered the same
+// way; the app then saves the file through the file picker.
 
 enum class PrintSpoolerOpcode : uint32_t {
-    ListPrinters = 0x01, // → one PrinterListPage per printer (paged)
-    PrintFile    = 0x02, // PrintRequest → PrintResponse
-    GetJobStatus = 0x03, // uint32_t job_id in payload → PrintJobStatus
-    CancelJob    = 0x04, // uint32_t job_id in payload → PrintResponse
-    ShowDialog   = 0x05, // PrintDialogRequest → PrintResponse (uses default printer)
+    ListPrinters = 0x01, // page → one PrinterListPage per printer
+    // 0x02-0x05: printed a file by its path. Gone.
+    Ask          = 0x06, // app: PrintAsk → PrintChoice, once the user has answered
+    Show         = 0x07, // to the shell: PrintShow
+    Answer       = 0x08, // the shell: PrintAnswer
+    Submit       = 0x09, // app: PrintSubmit and the PDF's descriptor → PrintResponse
 };
+
+enum class PrintPaper : uint32_t { Letter = 0, A4 = 1, Legal = 2, A3 = 3 };
 
 struct PrinterInfo {          // 200 bytes
     char     name_[48];       // CUPS printer name (null-terminated)
@@ -85,22 +86,53 @@ static_assert(sizeof(PrinterInfo) == 200);
 struct PrinterListPage {      // 216 bytes ≤ 256
     uint32_t total_;          // total number of printers available
     uint32_t page_;           // 0-based index of this message (one printer per page)
-    uint32_t count_;          // always 1
-    uint32_t _pad;
+    uint32_t count_;          // 1, or 0 past the end
+    uint32_t running_;        // is the print system (cupsd) running?
     PrinterInfo printer_;
 };
 static_assert(sizeof(PrinterListPage) <= 256);
 
-struct PrintRequest {         // 256 bytes exactly
-    char     printer_name_[64]; // empty string = use system default
-    char     file_path_[128];   // absolute path to file (portal validates access)
-    char     title_[48];        // print job title shown in queue
-    uint32_t copies_;           // 1+
-    uint32_t color_mode_;       // 0=auto, 1=color, 2=grayscale
-    uint32_t duplex_;           // 0=one-sided, 1=two-sided-long, 2=two-sided-short
-    uint32_t paper_size_;       // 0=letter, 1=A4, 2=legal, 3=A3
+struct PrintAsk {             // app → compositor
+    char     title_[128];     // what's printed: a file's name
+    uint32_t pages_;          // how many it has, 0 if that depends on the paper
+    uint32_t own_pages_;      // its pages are made already (a PDF's)
 };
-static_assert(sizeof(PrintRequest) == 256);
+static_assert(sizeof(PrintAsk) <= 256);
+
+struct PrintShow {            // compositor → shell
+    uint32_t id_;             // for the answer
+    uint32_t pages_;
+    uint32_t own_pages_;
+    char     title_[128];
+    char     app_[48];        // who asks, by its executable
+    // As they were left the last time:
+    char     printer_[48];    // empty: Save as PDF; "?": nothing has been printed yet
+    uint32_t paper_, color_, duplex_;
+};
+static_assert(sizeof(PrintShow) <= 256);
+
+struct PrintAnswer {          // shell → compositor
+    uint32_t id_;
+    uint32_t print_;          // 0: cancelled
+    char     printer_[48];    // empty: Save as PDF
+    uint32_t copies_;         // 1-99
+    uint32_t from_, to_;      // pages, from 1; 0: all
+    uint32_t paper_;          // PrintPaper
+    uint32_t color_;          // 0 colour, 1 grey
+    uint32_t duplex_;         // 0 one side, 1 both (turned at the long edge), 2 (the short edge)
+};
+static_assert(sizeof(PrintAnswer) <= 256);
+
+struct PrintChoice {          // compositor → app
+    uint32_t print_;          // 0: cancelled, or error_ says why not
+    uint32_t ticket_;         // for Submit; good once
+    uint32_t save_;           // Save as PDF: no Submit, save it
+    uint32_t paper_, from_, to_;
+    char     error_[128];
+};
+static_assert(sizeof(PrintChoice) <= 256);
+
+struct PrintSubmit { uint32_t ticket_; };
 
 struct PrintResponse {        // 256 bytes exactly
     uint32_t success_;        // 1=OK, 0=error
@@ -108,23 +140,6 @@ struct PrintResponse {        // 256 bytes exactly
     char     message_[248];   // human-readable status or error
 };
 static_assert(sizeof(PrintResponse) == 256);
-
-struct PrintJobStatus {       // ≤ 256 bytes
-    uint32_t job_id_;
-    uint32_t state_;          // 0=pending, 1=processing, 2=completed, 3=cancelled, 4=error
-    uint32_t pages_completed_;
-    uint32_t pages_total_;
-    char     printer_name_[48];
-    char     title_[48];
-    char     message_[100];   // status string
-};
-static_assert(sizeof(PrintJobStatus) <= 256);
-
-struct PrintDialogRequest {   // 256 bytes exactly
-    char file_path_[128];     // absolute path to file
-    char title_[128];         // job title (shown in queue + dialog header)
-};
-static_assert(sizeof(PrintDialogRequest) == 256);
 
 enum class NotificationOpcode : uint32_t {
     Post             = 0x01, // client → server: post a new notification

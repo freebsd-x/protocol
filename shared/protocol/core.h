@@ -328,6 +328,11 @@ constexpr uint32_t kReleases = 0x52454C31; // "REL1"
 // FrameReady's stride_, in thousandths (0 is 1×). Its width_/height_ are the buffer's.
 constexpr uint32_t kScales = 0x53434C31; // "SCL1"
 
+// "This is how big it is": the Wayland bridge's frames (FrameReady, ShmFrame) say it in
+// stride_. damage_width_ and damage_height_ are then the surface's logical size, which
+// its client chose, whatever number of pixels width_ and height_ say the buffer has.
+constexpr uint32_t kSized = 0x53495A31; // "SIZ1"
+
 // "Ask me before closing my window": a client says so in SurfaceCreated's geom_y_.
 // The compositor then sends it CloseRequested instead of closing it.
 constexpr uint32_t kAsksToClose = 0x41534B31; // "ASK1"

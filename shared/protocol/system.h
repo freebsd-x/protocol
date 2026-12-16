@@ -561,6 +561,9 @@ enum class HeadlessOpcode : uint32_t {
     InjectInput    = 0x03, // payload = InputMessage; fed into the compositor input path
     GetPointer     = 0x04, // → HeadlessPointer (current cursor position)
     GetCursorShape = 0x05, // → uint32 wp_cursor_shape value in payload[0..3]
+    // A live desktop started with --remote-test: payload = its 64-character secret →
+    // payload[0] = 1 if right, and this connection may then use the above.
+    Unlock         = 0x06,
 };
 
 // Response to HeadlessOpcode::GetPointer — the compositor's current cursor

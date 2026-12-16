@@ -237,6 +237,15 @@ enum class ShellOpcode : uint32_t {
     Alive            = 0x0A,
     SetInputRegion   = 0x07, // shell→compositor: ShellInputRegion — its open popups, so
                              // pointer input there goes to the shell, not the app below
+    // app→compositor: FullscreenRequest — its window, while it's the one in use, covers
+    // the screen with no frame, over the taskbar; off puts it back.
+    Fullscreen        = 0x09,
+    FullscreenChanged = 0x0A, // compositor→that app: FullscreenRequest, how it is now
+};
+
+struct FullscreenRequest {
+    uint32_t surface_id_;
+    uint32_t on_;
 };
 
 // Payload for ShellOpcode::SetInputRegion (logical pixels). count_ = 0 clears it.

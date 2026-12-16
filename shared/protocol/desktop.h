@@ -230,7 +230,20 @@ enum class WindowOpcode : uint32_t {
     Maximize     = 0x03, // shell → server: maximize a surface (payload: uint32_t surface_id)
     SetWorkspace = 0x04, // shell → server: move surface to workspace (WinWorkspaceRequest)
     SetAlwaysOnTop = 0x05, // shell → server: toggle always-on-top (WinAlwaysOnTopRequest)
+    Minimize     = 0x06, // shell → server: uint32_t surface_id (Raise brings it back)
+    Close        = 0x07, // shell → server: uint32_t surface_id, as its close button
+    // shell → server: WindowPictures. Small live pictures of windows, drawn over the shell
+    // by the compositor: the shell says where, and never gets what's in them.
+    Pictures     = 0x08,
 };
+
+struct WindowPicture { uint32_t surface_id_; float x_, y_, w_, h_; };   // logical pixels
+struct WindowPictures {
+    uint32_t      count_;      // none: they go
+    uint32_t      more_;       // added to those before, not instead of them
+    WindowPicture pictures_[12];
+};
+static_assert(sizeof(WindowPictures) <= 256);
 
 struct WindowTitleRequest {
     uint32_t surface_id_;   // the client's own surface id
@@ -254,9 +267,12 @@ static_assert(sizeof(WinAlwaysOnTopRequest) <= 256);
 
 enum class ShellOpcode : uint32_t {
     WorkspaceChanged = 0x01, // server→client broadcast: active workspace index changed
-    SwitcherUpdate   = 0x02, // server→client broadcast: show/refresh Alt+Tab overlay
-    SwitcherDismiss  = 0x03, // server→client broadcast: hide Alt+Tab overlay
-    WindowListUpdate = 0x04, // server→client broadcast: taskbar window list changed
+    SwitcherUpdate   = 0x02, // compositor→shell: uint32_t surface_id, the one Alt+Tab is at
+    SwitcherDismiss  = 0x03, // compositor→shell: Alt+Tab is over
+    // compositor→shell: WindowRow, one message for each open window, the one used last
+    // first. (Only the shell: what others have open is no app's business.) From the shell,
+    // with nothing in it: send them.
+    WindowRows       = 0x04,
     LaunchWithFile   = 0x05, // client→server→shell: open a file with a specific app
     RegisterHotkey   = 0x06, // shell→compositor: bind key combo to a shell InputEventType action
     // shell→compositor: uint32_t on/off — a shell popup that takes typing
@@ -318,26 +334,17 @@ struct WorkspaceChangedPayload {
     uint32_t index_; // 0-based workspace index
 };
 
-// Alt+Tab window switcher — fits inside XBusMessage.payload_ (256 bytes)
-struct SwitcherEntry {
-    uint32_t surface_id_;
-    char     title_[28]; // truncated display title
-}; // 32 bytes
-static_assert(sizeof(SwitcherEntry) == 32);
-
-struct SwitcherPayload {
-    uint32_t focused_id_; // surface_id of the currently focused window
-    uint32_t count_;      // number of valid entries (0..7)
-    SwitcherEntry entries_[7];
-}; // 8 + 7*32 = 232 bytes ≤ 256
-static_assert(sizeof(SwitcherPayload) <= 256);
-
-// Taskbar window list — fits inside XBusMessage.payload_ (256 bytes)
-struct WindowListPayload {
-    uint32_t count_;           // number of valid entries (0..7)
-    SwitcherEntry entries_[7]; // reuses SwitcherEntry {surface_id_, title_[28]}
-}; // 4 + 7*32 = 228 bytes ≤ 256
-static_assert(sizeof(WindowListPayload) <= 256);
+struct WindowRow {
+    uint32_t index_, count_;   // count_ 0: no windows
+    uint32_t list_;            // which list it's of: a newer one takes over from one half sent
+    uint32_t window_;          // the same as long as it's open, whichever surface it shows
+    uint32_t surface_id_;      // the one it shows now
+    uint32_t minimized_;
+    uint16_t w_, h_;           // its content, for a picture's shape
+    char     app_[64];         // "com.freebsdx.notes", or "" where it isn't known
+    char     title_[160];
+};
+static_assert(sizeof(WindowRow) <= 256);
 
 // ── App Package Manager (com.freebsdx.AppManager) ───────────────────────────
 

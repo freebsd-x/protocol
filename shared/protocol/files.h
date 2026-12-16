@@ -6,7 +6,7 @@ namespace fbx::shared {
 
 // ── Files — com.freebsdx.Files ────────────────────────────────────────────────
 // What the Files app does to files, outside its sandbox (xserver/file_ops.h has the
-// rules). That app alone may ask. Paths are as long as they are, so what's asked for
+// rules). That app alone may ask; Archive, for what's about archives. Paths are as long as they are, so what's asked for
 // comes as text in anonymous shared memory, each piece ended by a NUL, and so do lists.
 // Every request gets a FilesReply; a job then tells how it goes in FilesEvents, sent
 // to its window unasked (transaction 0).
@@ -22,6 +22,7 @@ enum class FilesOpcode : uint32_t {
     Cancel    = 0x08,   // FilesAnswer (job_): stop. Its Done still comes
     Hold      = 0x09,   // FilesJob (copy or move); [item…]: to be pasted, in any Files window
     Held      = 0x0a,   // nothing → fd: [item…]; job_: the verb, 0 if nothing's held
+    ArchiveList = 0x0b, // [archive, password] → fd: FilesEntry records, each name its path in the archive
     Event     = 0x10,   // → the app
 };
 
@@ -29,7 +30,10 @@ enum class FilesOpcode : uint32_t {
 // What was copied goes to the Trash; what has changed since, or whose old place is taken,
 // stays as it is and can be tried again. Putting back and emptying the Trash can't be
 // undone, and what was done before them can't either then.
-enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5, Undo = 6 };
+//
+// Pack: [archive to make, item, item…]. Unpack: [archive, folder to, password, wanted…], all
+// of it without any wanted; more than one thing goes in a folder named after the archive.
+enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5, Undo = 6, Pack = 7, Unpack = 8 };
 
 struct FilesList { uint32_t hidden_; };      // 1: also what starts with a dot
 
@@ -56,7 +60,8 @@ struct FilesEntry {
     int64_t  mtime_;
     uint8_t  kind_;          // 0 file, 1 folder, 2 something else
     uint8_t  link_;
-    uint8_t  pad_[6];
+    uint8_t  locked_;        // in an archive: needs its password
+    uint8_t  pad_[5];
 };
 static_assert(sizeof(FilesEntry) == 24);
 
@@ -68,7 +73,8 @@ struct FilesEvent {
     uint32_t       item_, items_;
     uint32_t       folder_;      // Question: the one in the way is a folder. Done: there's something to undo
     uint32_t       failed_;      // Done: how many couldn't be
-    char           text_[216];   // Progress, Question: the item's name; Done: what came of it
+    int32_t        error_;       // Done: the first one's errno. Unpack: ENEEDAUTH and EAUTH are about the password
+    char           text_[212];   // Progress, Question: the item's name; Done: what came of it
 };
 static_assert(sizeof(FilesEvent) == 256);
 

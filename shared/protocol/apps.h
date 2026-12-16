@@ -379,65 +379,6 @@ struct NotesStatusResponse { // 256 bytes
 };
 static_assert(sizeof(NotesStatusResponse) == 256);
 
-// ─── Archive Manager ──────────────────────────────────────────────────────────
-// Service name: "com.freebsdx.Archive"
-// Uses libarchive (FreeBSD base) for all format/compression support.
-// Formats auto-detected on read; write format inferred from path extension
-// (.zip → ZIP, .tar → plain tar, .tar.bz2 → bzip2, .tar.xz → xz,
-//  default → tar.gz / .tar.gz).
-
-enum class ArchiveOpcode : uint32_t {
-    List          = 0x01, // payload: ArchiveListRequest  → ArchiveListPage (one entry per page)
-    Extract       = 0x02, // payload: ArchiveExtractRequest → ArchiveStatusResponse (+ OperationDone broadcast)
-    Create        = 0x03, // payload: ArchiveCreateRequest  → ArchiveStatusResponse (+ OperationDone broadcast)
-    OperationDone = 0xFF  // broadcast: ArchiveStatusResponse in payload
-};
-
-struct ArchiveEntry {    // 240 bytes — embedded in ArchiveListPage
-    char     path_[220]; // 220 — entry path within the archive
-    uint32_t uncompressed_size_; //   4 — bytes (0 for directories)
-    uint32_t compressed_size_;   //   4
-    uint8_t  is_dir_;    //   1
-    uint8_t  _pad[11];   //  11
-                         // = 240
-};
-static_assert(sizeof(ArchiveEntry) == 240);
-
-struct ArchiveListPage { // 256 bytes
-    uint32_t     page_;
-    uint32_t     has_more_;
-    uint32_t     total_;
-    uint32_t     count_;  // 0 or 1
-    ArchiveEntry entry_;
-};
-static_assert(sizeof(ArchiveListPage) == 256);
-
-struct ArchiveListRequest { // 256 bytes
-    uint32_t page_;
-    uint8_t  _pad[4];
-    char     path_[248];
-};
-static_assert(sizeof(ArchiveListRequest) == 256);
-
-struct ArchiveExtractRequest { // 256 bytes
-    char archive_path_[128];
-    char dest_path_[128];
-};
-static_assert(sizeof(ArchiveExtractRequest) == 256);
-
-struct ArchiveCreateRequest { // 256 bytes
-    char archive_path_[128];
-    char source_path_[128];
-};
-static_assert(sizeof(ArchiveCreateRequest) == 256);
-
-struct ArchiveStatusResponse { // 256 bytes
-    uint32_t success_;
-    uint32_t total_entries_;
-    char     message_[248];
-};
-static_assert(sizeof(ArchiveStatusResponse) == 256);
-
 // ── Weather ───────────────────────────────────────────────────────────────────
 // Service name: "com.freebsdx.Weather"
 // Source: wttr.in JSON API (no API key required).
@@ -446,6 +387,8 @@ enum class WeatherOpcode : uint32_t {
     GetCurrent   = 0x01, // → compositor: respond with WeatherCondition
     GetForecast  = 0x02, // → compositor: respond with paged WeatherForecastPage
     SetLocation  = 0x03, // → compositor: change city, trigger re-fetch
+    Report       = 0x04, // Weather alone: WeatherReportRequest → WeatherReportReply (+ fd: wttr.in's
+                         // own JSON, for the app to read in its sandbox)
     WeatherChanged = 0xFF, // broadcast: new conditions available
 };
 
@@ -489,6 +432,20 @@ struct WeatherSetLocationRequest { // 256 bytes
     char city_[256];
 };
 static_assert(sizeof(WeatherSetLocationRequest) == 256);
+
+struct WeatherReportRequest { // 256 bytes
+    uint32_t fresh_;         // 1: the user asked again: no older than a minute
+    char     city_[252];     // "": the desktop's own place
+};
+static_assert(sizeof(WeatherReportRequest) == 256);
+
+struct WeatherReportReply { // 256 bytes
+    int64_t  when_;          // when it was fetched; 0: there's none
+    uint32_t old_;           // 1: a newer one was asked for, and didn't come
+    uint32_t pad_;
+    char     city_[240];     // as asked for, or the desktop's ("auto": where this computer seems to be)
+};
+static_assert(sizeof(WeatherReportReply) == 256);
 
 struct WeatherStatusResponse { // 256 bytes
     uint32_t success_;

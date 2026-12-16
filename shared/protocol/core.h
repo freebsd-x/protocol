@@ -260,7 +260,10 @@ enum class RenderMessageStatus : uint32_t {
     // closes the window itself (SurfaceClosed) when it's ready, after asking about
     // unsaved work, say, or doesn't. A client that hasn't answered when asked again
     // three seconds or more later (it hangs) is closed anyway.
-    CloseRequested = 15
+    CloseRequested = 15,
+    // Client→server: what of a title bar the client draws itself (kDrawsBar) takes
+    // clicks, as stretches of it from left to right. See kDrawsBar.
+    BarSpans = 16
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock
@@ -328,6 +331,23 @@ constexpr uint32_t kScales = 0x53434C31; // "SCL1"
 // "Ask me before closing my window": a client says so in SurfaceCreated's geom_y_.
 // The compositor then sends it CloseRequested instead of closing it.
 constexpr uint32_t kAsksToClose = 0x41534B31; // "ASK1"
+
+// "I draw my own title bar": a client says so in SurfaceCreated's geom_w_, with the
+// bar's height in geom_h_ (kBarMin to kBarMax). A compositor that lets it answers with
+// SurfaceReady's geom_w_ = kDrawsBar and, in geom_h_, the width at the bar's right end
+// that it draws the window's buttons in, over the client's content: the client leaves
+// that empty. The bar is then the top of the client's content. With no such answer the
+// compositor draws the whole bar, above the content, as for any other client.
+// The bar moves the window when dragged, except where the client says its own controls
+// are: BarSpans, with up to four stretches a message as {start, end} in damage_x_,
+// damage_y_; damage_width_, damage_height_; geom_x_, geom_y_; geom_w_, geom_h_ (logical
+// pixels from the left). stride_ is how many stretches came before this message (0: a
+// new list), width_ how many are in it, height_ 1 for a light bar (dark signs on the
+// buttons) and buffer_index_ 1 on the last message, when the list takes effect.
+// The compositor keeps it: a client that hangs can still be moved and closed.
+constexpr uint32_t kDrawsBar = 0x42415231; // "BAR1"
+constexpr int32_t  kBarMin = 28, kBarMax = 64;
+constexpr uint32_t kMaxBarSpans = 64;
 
 // --- System Services Bus (XBus) Protocol ---
 

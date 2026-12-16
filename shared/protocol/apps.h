@@ -129,7 +129,14 @@ enum class CameraOpcode : uint32_t {
     StartRecording = 0x05, // CameraRecordRequest → ok (CameraState recording_=1)
     StopRecording  = 0x06, // → CameraRecordResult
     DeviceChanged  = 0x07, // broadcast: device hotplug
+    Preview        = 0x08, // → CameraState, with a pipe of live pictures (see below)
 };
+
+// Preview's reply, and StartRecording's, carry a pipe to read from: RGBA frames of this
+// size, one after the other, until another use of the camera ends it. Keep reading:
+// while recording, one program writes both the pictures and the file.
+// CaptureStill's reply carries the photo it saved, open to read.
+inline constexpr uint32_t kCameraPreviewWidth = 640, kCameraPreviewHeight = 480;
 
 struct CameraDevice {     // 256 bytes
     char     path_[32];   // "/dev/video0"

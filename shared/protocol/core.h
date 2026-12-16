@@ -211,6 +211,10 @@ enum class InputEventType : uint32_t {
     // Input method → the focused field: what's before the caret, and where is it on
     // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.
     ImeQuery = 47,
+
+    // ── App launcher (consumed by xshell) ─────────────────────────────────────
+    // Super pressed and let go on its own. No payload fields used.
+    LauncherToggle = 48,
 };
 
 struct InputMessage {

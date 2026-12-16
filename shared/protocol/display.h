@@ -282,30 +282,21 @@ static_assert(sizeof(BacklightStepRequest) <= 256);
 // ─── Screenshot & Screen Recording ────────────────────────────────────────────
 // com.freebsdx.Screenshot — DRM/KMS readback via captureToShm(); PNG via libpng.
 //
-// Flow (screenshot):
-//   1. Print Screen → compositor emits ScreenshotCapture InputEventType.
-//   2. Compositor calls ScreenshotService::capture() → captureToShm → encode PNG → save.
-//   3. ScreenshotTaken broadcast sent; shell notification pops up with path.
-//
-// Flow (region):
-//   1. Shift+Print → compositor broadcasts ScreenshotCaptureRegion XBus event.
-//   2. Shell creates region-selector layer surface; user drags to select.
-//   3. Shell sends CaptureRegion opcode with ScreenshotRegionRequest to service.
-//   4. ScreenshotTaken broadcast with saved path.
-//
-// Flow (recording):
-//   1. App/shell sends StartRecording → service spawns capture thread at given fps.
-//   2. Each frame: captureToShm → encode PNG into frames dir.
-//   3. On StopRecording: thread exits; ffmpeg muxes frames → .mp4 in ~/Videos.
+// Print Screen: the shell shows its capture bar (CaptureBar), and says what to take (Take)
+// or record (Record), each a CaptureWhat. The pictures are in ~/Pictures/Screenshots and
+// on the clipboard, the videos in ~/Videos/Captures, made as they go by xrecord. Only the
+// shell may ask, and nothing is captured while the screen is locked. Capture is the
+// developer's command's (xserver/dev_capture.h).
 
 enum class ScreenshotOpcode : uint32_t {
     Capture          = 0x01, // ScreenshotRequest → ScreenshotResponse + ScreenshotTaken bcast
-    CaptureRegion    = 0x02, // ScreenshotRegionRequest → ScreenshotResponse + ScreenshotTaken bcast
-    StartRecording   = 0x03, // ScreenshotRecordingRequest → ack; begins frame capture thread
-    StopRecording    = 0x04, // → ScreenshotRecordingState (path of output file)
+    StopRecording    = 0x04, // (no payload)
     GetStatus        = 0x05, // → ScreenshotRecordingState
-    ScreenshotTaken  = 0x06, // broadcast: ScreenshotResponse (path to saved PNG)
-    RecordingChanged = 0x07, // broadcast: ScreenshotRecordingState
+    ScreenshotTaken  = 0x06, // to the shell: ScreenshotResponse (the PNG's path)
+    RecordingChanged = 0x07, // to the shell: ScreenshotRecordingState
+    Take             = 0x08, // CaptureWhat → ScreenshotTaken follows
+    Record           = 0x09, // CaptureWhat → RecordingChanged follows
+    CaptureBar       = 0x0A, // to the shell: show the bar; payload: CaptureWhat::Part to start with
 };
 
 // InputEventType additions for keyboard shortcuts (values 35–36):
@@ -319,16 +310,14 @@ struct ScreenshotRequest {
 };
 static_assert(sizeof(ScreenshotRequest) <= 256);
 
-struct ScreenshotRegionRequest {
-    uint32_t output_idx_;
-    int32_t  x_;
-    int32_t  y_;
-    uint32_t width_;
-    uint32_t height_;
-    char     save_path_[200];
-    uint8_t  _pad[28];
+struct CaptureWhat {
+    enum Part : uint32_t { Screen = 0, Window = 1, Area = 2 };
+    uint32_t part_;
+    uint32_t output_idx_;                  // Screen, Area
+    uint32_t surface_id_;                  // Window
+    float    x_, y_, w_, h_;               // Area: in the output's logical pixels
+    uint32_t sound_, microphone_;          // Record: the apps' sounds, the microphone
 };
-static_assert(sizeof(ScreenshotRegionRequest) <= 256);
 
 struct ScreenshotResponse {
     uint32_t success_;  // 1 = PNG saved OK, 0 = failed
@@ -336,18 +325,12 @@ struct ScreenshotResponse {
 };
 static_assert(sizeof(ScreenshotResponse) == 256);
 
-struct ScreenshotRecordingRequest {
-    uint32_t output_idx_;
-    uint32_t fps_;        // 0 = default (10 fps)
-    char     save_dir_[248]; // directory for frames/output; empty = ~/Videos/
-};
-static_assert(sizeof(ScreenshotRecordingRequest) <= 256);
-
 struct ScreenshotRecordingState {
-    uint32_t recording_;    // 1 = active
-    uint32_t frame_count_;
-    uint32_t fps_;
-    char     path_[244];    // output file path (filled on StopRecording)
+    enum State : uint32_t { None = 0, Recording = 1, Finishing = 2 };
+    uint32_t state_;
+    uint32_t seconds_;         // how long it has been
+    char     why_[80];         // None: why it ended or never began, if the user didn't end it
+    char     path_[168];       // None: the video, if there is one
 };
 static_assert(sizeof(ScreenshotRecordingState) <= 256);
 

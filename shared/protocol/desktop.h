@@ -330,6 +330,16 @@ struct ShellLaunchRequest {
 }; // 252 bytes
 static_assert(sizeof(ShellLaunchRequest) <= 256);
 
+// com.freebsdx.Clipboard: a text or a picture (a PNG). Only the app in front may ask.
+// What doesn't fit in a message is in a shared-memory file that comes with it.
+enum class ClipboardOpcode : uint32_t {
+    SetText = 0x01,
+    GetText = 0x02,
+    SetPicture = 0x05,   // a file
+    GetPicture = 0x06,   // → uint32_t bytes, with the file if there are any
+    Changed = 0x07,      // to the Wayland bridge: uint32_t, 1 if it's a picture
+};
+
 struct WorkspaceChangedPayload {
     uint32_t index_; // 0-based workspace index
 };

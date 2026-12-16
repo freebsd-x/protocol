@@ -148,7 +148,20 @@ enum class NotificationOpcode : uint32_t {
     UnmuteApp        = 0x04, // NotifAppMuteRequest → (no payload response)
     GetMutedApps     = 0x05, // (no payload)        → NotifMutedAppList
     MutedAppsChanged = 0x06, // broadcast after mute/unmute
+    // The sender of one: what clicking it opens (NotificationOpens). Without it, its app.
+    SetOpens         = 0x07,
+    // The desktop alone:
+    ListAll          = 0x08, // (no payload) → NotificationCount + memory: the list, the oldest first
+                             // (personal_data.h's records: id, when, title, message, app, opens, what, seen)
+    Clear            = 0x09, // NotificationClear
+    Snooze           = 0x0A, // NotificationSnooze: away, and back after that long
+    Seen             = 0x0B, // (no payload): all there are were looked at
+    Changed          = 0x0C, // to the desktop: the list isn't what it was
 };
+
+// As NotificationPayload's timeout_ms_, to the desktop: into the list, with no card (it's
+// quiet time).
+inline constexpr uint32_t kNotificationNoCard = 0xFFFFFFFFu;
 
 // Fits exactly in XBusMessage.payload_ (256 bytes)
 struct NotificationPayload {
@@ -159,6 +172,26 @@ struct NotificationPayload {
     char app_name_[44];     //  44 — app identifier for per-app muting; empty = unclassified
 };
 static_assert(sizeof(NotificationPayload) == 256);
+
+struct NotificationOpens {
+    uint32_t id_;           // one it posted itself
+    char     app_[92];      // from the desktop alone: which app ("com.freebsdx.mail"); an app opens itself
+    char     what_[160];    // given to that app (XApplication::setOnOpen, or "--open" when it starts)
+};
+static_assert(sizeof(NotificationOpens) == 256);
+
+struct NotificationCount { uint32_t count_, unseen_; uint8_t pad_[248]; };
+static_assert(sizeof(NotificationCount) == 256);
+
+struct NotificationClear {
+    uint32_t id_;           // 0: all of app_, and of everyone if that's empty
+    char     app_[44];
+    uint8_t  pad_[208];
+};
+static_assert(sizeof(NotificationClear) == 256);
+
+struct NotificationSnooze { uint32_t id_, minutes_; uint8_t pad_[248]; };
+static_assert(sizeof(NotificationSnooze) == 256);
 
 struct NotifAppMuteRequest {    // 256 bytes
     char    app_name_[56];      //  56 — app identifier to mute or unmute
@@ -241,7 +274,16 @@ enum class ShellOpcode : uint32_t {
     // the screen with no frame, over the taskbar; off puts it back.
     Fullscreen        = 0x09,
     FullscreenChanged = 0x0A, // compositor→that app: FullscreenRequest, how it is now
+    // desktop→compositor: OpenHere. If that app has a window, it comes to the front and the
+    // app gets the same message → uint32_t 1; 0: it isn't running.
+    OpenHere          = 0x0B,
 };
+
+struct OpenHere {
+    char app_[96];           // its program's path, or "com.freebsdx.notes"
+    char what_[160];         // "note:12"; empty: just to the front
+};
+static_assert(sizeof(OpenHere) == 256);
 
 struct FullscreenRequest {
     uint32_t surface_id_;

@@ -55,7 +55,8 @@ struct NetworkStatus {
     int32_t  signal_strength_;  // dBm of current connection; 0 if disconnected
     uint64_t rx_bytes_;         // cumulative bytes received on the active interface
     uint64_t tx_bytes_;         // cumulative bytes sent
-    uint8_t  pad_[184];
+    uint32_t wifi_;             // 1 = the computer has Wi-Fi
+    uint8_t  pad_[180];
 };
 static_assert(sizeof(NetworkStatus) <= 256);
 

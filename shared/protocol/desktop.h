@@ -157,6 +157,8 @@ enum class NotificationOpcode : uint32_t {
     Snooze           = 0x0A, // NotificationSnooze: away, and back after that long
     Seen             = 0x0B, // (no payload): all there are were looked at
     Changed          = 0x0C, // to the desktop: the list isn't what it was
+    // For the desktop and Settings: who has sent any, or is muted. uint32_t index → NotificationSender
+    Senders          = 0x0D,
 };
 
 // As NotificationPayload's timeout_ms_, to the desktop: into the list, with no card (it's
@@ -198,6 +200,15 @@ struct NotifAppMuteRequest {    // 256 bytes
     uint8_t pad_[200];          // 200
 };
 static_assert(sizeof(NotifAppMuteRequest) == 256);
+
+struct NotificationSender {
+    uint32_t index_;
+    uint32_t total_;
+    uint32_t muted_;
+    char     app_name_[56];
+    uint8_t  pad_[188];
+};
+static_assert(sizeof(NotificationSender) == 256);
 
 struct NotifMutedAppList {      // 256 bytes
     uint32_t count_;            //   4 — number of valid entries
@@ -1130,7 +1141,21 @@ enum class DefaultAppsOpcode : uint32_t {
     ListDefaults   = 0x01, // uint32_t page → DefaultAppPage
     CycleDefault   = 0x02, // DefaultAppRequest → ack + broadcast
     DefaultsChanged = 0x03, // broadcast (no payload — shell re-fetches)
+    ListChoices     = 0x04, // DefaultAppChoice (category_, index_) → DefaultAppChoice
+    SetDefault      = 0x05, // DefaultAppChoice (category_, app_id_) → uint32_t 1 = done; + broadcast
 };
+
+// One of the apps that could be the default for something.
+struct DefaultAppChoice {
+    char     category_[48];
+    uint32_t index_;
+    uint32_t total_;        // 0: no such category
+    uint32_t chosen_;       // 1 = it's the default now
+    char     app_id_[64];
+    char     name_[48];
+    uint8_t  pad_[84];
+};
+static_assert(sizeof(DefaultAppChoice) == 256);
 
 struct DefaultAppPage {
     uint32_t page_;

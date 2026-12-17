@@ -1229,6 +1229,7 @@ enum class TimezoneOpcode : uint32_t {
     GetTZ     = 0x01, // → TimezoneState
     SetTZ     = 0x02, // TimezoneSetRequest →
     TZChanged = 0x03, // broadcast → TimezoneState
+    SetHour12 = 0x04, // uint32_t: 1 = the clock goes to 12 (am, pm), 0 = to 24 → TimezoneState
 };
 
 struct TimezoneState {
@@ -1236,7 +1237,11 @@ struct TimezoneState {
     char    display_name_[32]; // human label, e.g. "ET (UTC-5)"
     int32_t utc_offset_sec_;   // seconds east of UTC (negative = west)
     char    local_time_[12];   // current local time "HH:MM:SS"
-    uint8_t pad_[160];         // 48+32+4+12+160 = 256
+    // The zone's rules themselves ("CET-1CEST,M3.5.0,M10.5.0/3"): an app in its sandbox can't
+    // read the zone's file. Empty: the computer's own zone, or one without any.
+    char    rules_[48];
+    uint32_t hour12_;          // the clock goes to 12
+    uint8_t pad_[108];
 };
 static_assert(sizeof(TimezoneState) == 256);
 

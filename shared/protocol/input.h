@@ -40,7 +40,18 @@ static_assert(sizeof(IMEActivateRequest) == 256);
 enum class KeymapOpcode : uint32_t {
     SetLayout     = 0x01, // shell → compositor: activate layout (KeymapRequest)
     LayoutChanged = 0x02, // broadcast: compositor confirms layout change (KeymapRequest)
+    GetLayout     = 0x03, // → KeymapRequest, the one there is
+    GetRepeat     = 0x04, // → KeyRepeatState
+    SetRepeat     = 0x05, // KeyRepeatState → KeyRepeatState, as it is then
 };
+
+// A key held down: after how long it types again, and how often then.
+struct KeyRepeatState {
+    uint32_t delay_ms_;
+    uint32_t interval_ms_;
+    uint8_t  pad_[248];
+};
+static_assert(sizeof(KeyRepeatState) == 256);
 
 struct KeymapRequest {   // 256 bytes
     char layout_[16];    // XKB layout code, e.g. "us", "fr", "de", "es", "jp"
@@ -307,7 +318,8 @@ struct PointerConfig {
     uint32_t natural_scroll_; // 1 = natural / reversed
     uint32_t acceleration_;   // 1 = adaptive acceleration on
     uint32_t tap_to_click_;   // 1 = trackpad tap acts as click
-    uint8_t  pad_[240];       // 16+240 = 256
+    uint32_t touchpad_;       // (said by the compositor) 1 = the computer has one
+    uint8_t  pad_[236];
 };
 static_assert(sizeof(PointerConfig) == 256);
 

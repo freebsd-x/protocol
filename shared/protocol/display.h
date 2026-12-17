@@ -269,7 +269,8 @@ enum class BacklightOpcode : uint32_t {
 
 struct BacklightState {
     uint32_t level_;    // 0–100 %
-    uint8_t  pad_[252];
+    uint32_t none_;     // (said by the compositor) 1 = nothing here to make brighter
+    uint8_t  pad_[248];
 };
 static_assert(sizeof(BacklightState) <= 256);
 

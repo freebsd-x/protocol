@@ -521,7 +521,8 @@ struct AppSandboxPage {
     uint32_t fs_allowed_;
     uint32_t gpu_allowed_;
     uint32_t screencap_allowed_;  // carved from pad (layout-compatible); 0 default-deny
-    uint8_t  pad_[104];           // 16+64+48+24+104 = 256
+    uint32_t decided_;            // bit n: the user said yes or no to permission n
+    uint8_t  pad_[100];
 };
 static_assert(sizeof(AppSandboxPage) == 256);
 

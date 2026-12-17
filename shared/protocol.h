@@ -18,4 +18,5 @@
 #include "shared/protocol/clock.h"
 #include "shared/protocol/files.h"
 #include "shared/protocol/media_folder.h"
+#include "shared/protocol/sticks.h"
 #include "shared/protocol/system.h"

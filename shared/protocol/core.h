@@ -95,6 +95,10 @@ struct PathData {
     // Followed by num_ops_ * PathOp
 };
 
+// A MouseWheel's value_b_ is how far it turned, as libinput says: kWheelNotch for one notch of
+// a mouse's wheel (15 degrees; positive is down), less for a touchpad's small moves.
+constexpr int32_t kWheelNotch = 15;
+
 // IPC Input Routing Protocol
 enum class InputEventType : uint32_t {
     MouseMove = 0,

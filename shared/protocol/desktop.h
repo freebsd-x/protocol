@@ -217,6 +217,9 @@ enum class ShellOpcode : uint32_t {
     KeyboardGrab     = 0x08,
     GetState         = 0x09, // shell→compositor, as it starts: the workspace and the windows there are
                              // already, told as WorkspaceChanged and WindowListUpdate
+    // compositor→shell, every 2 s: uint32_t serial; the shell answers with the same, from the
+    // thread that draws its panels. No answer for 10 s: it froze, and is started again.
+    Alive            = 0x0A,
     SetInputRegion   = 0x07, // shell→compositor: ShellInputRegion — its open popups, so
                              // pointer input there goes to the shell, not the app below
 };

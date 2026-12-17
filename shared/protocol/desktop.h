@@ -215,6 +215,8 @@ enum class ShellOpcode : uint32_t {
     // (search, launcher, quick note…) is open: send the keyboard to the shell;
     // off returns it to the window that had it.
     KeyboardGrab     = 0x08,
+    GetState         = 0x09, // shell→compositor, as it starts: the workspace and the windows there are
+                             // already, told as WorkspaceChanged and WindowListUpdate
     SetInputRegion   = 0x07, // shell→compositor: ShellInputRegion — its open popups, so
                              // pointer input there goes to the shell, not the app below
 };

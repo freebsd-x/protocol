@@ -209,6 +209,8 @@ enum class ImOpcode : uint32_t {
     ChoiceRow     = 0x04, // ImChoiceRow
     Choices       = 0x05, // ImChoices; no rows: put it away
     Choose        = 0x06, // shell → server, uint32_t row: one was clicked
+    Type          = 0x07, // shell → server, ImType: typed into the app used before the shell
+                          // → uint32_t, 0 if no text field there takes it
 };
 
 struct ImChoiceRow {
@@ -217,6 +219,11 @@ struct ImChoiceRow {
     char     note_[188];   // what it means
 };
 static_assert(sizeof(ImChoiceRow) == 256);
+
+struct ImType {
+    char text_[256];
+};
+static_assert(sizeof(ImType) == 256);
 
 struct ImChoices {
     uint32_t rows_;            // on this page, at most 9

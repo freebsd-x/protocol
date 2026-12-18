@@ -287,7 +287,8 @@ struct FirewallStatus {
     uint32_t enabled_;      // 1 = firewall active
     uint32_t rule_count_;   // active rule count
     uint32_t block_all_;    // 1 = emergency block-all-inbound rule in effect
-    uint8_t  pad_[244];
+    uint32_t unknown_;     // 1 = FreeBSD tells only root: enabled_ is what was set since the computer started
+    uint8_t  pad_[240];
 };
 static_assert(sizeof(FirewallStatus) <= 256);
 

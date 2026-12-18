@@ -246,6 +246,7 @@ enum class WindowOpcode : uint32_t {
     // shell → server: WindowPictures. Small live pictures of windows, drawn over the shell
     // by the compositor: the shell says where, and never gets what's in them.
     Pictures     = 0x08,
+    RaiseGroup   = 0x09, // shell → server: uint32_t surface_id; it and those snapped with it
 };
 
 struct WindowPicture { uint32_t surface_id_; float x_, y_, w_, h_; };   // logical pixels
@@ -299,12 +300,62 @@ enum class ShellOpcode : uint32_t {
                              // pointer input there goes to the shell, not the app below
     // app→compositor: FullscreenRequest — its window, while it's the one in use, covers
     // the screen with no frame, over the taskbar; off puts it back.
-    Fullscreen        = 0x09,
-    FullscreenChanged = 0x0A, // compositor→that app: FullscreenRequest, how it is now
+    Fullscreen        = 0x10,   // (0x09 and 0x0A are the shell's restart's: Alive)
+    FullscreenChanged = 0x11, // compositor→that app: FullscreenRequest, how it is now
     // desktop→compositor: OpenHere. If that app has a window, it comes to the front and the
     // app gets the same message → uint32_t 1; 0: it isn't running.
     OpenHere          = 0x0B,
+    // shell→compositor: TaskbarSpots, where each window's taskbar button is (a minimized
+    // window shrinks into it). The whole list each time; count_ 0 clears it.
+    TaskbarSpots      = 0x0C,
+    // Snap layouts (#38; shared/snap_layouts.h). compositor→shell: SnapPanel, the layouts
+    // under a window's maximize button; surface_id_ 0 puts them away.
+    SnapPanel         = 0x0D,
+    // shell→compositor: SnapPlace, a window into a zone of a layout; surface_id_ 0: snap
+    // assist was put away.
+    SnapPlace         = 0x0E,
+    // compositor→shell: SnapAssist, the windows that could fill a zone a group has left;
+    // group_ 0: it's over.
+    SnapAssist        = 0x0F,
+    // desktop→compositor: ShellInputRegion, where the desktop's popups are (its menus, its
+    // cards; at most 8), drawn again over the windows and taking the pointer there.
+    // count_ 0 clears them. Only from the client whose surface kDesktopSurfaceId is (#39).
+    DesktopLift       = 0x12,
 };
+
+struct SnapPanel {
+    uint32_t surface_id_;
+    int16_t  anchor_x_, anchor_y_;                 // its maximize button's bottom middle
+    int16_t  area_x_, area_y_, area_w_, area_h_;   // its screen, without the taskbar
+    uint32_t layouts_;                             // those that fit, a bit each
+    uint32_t by_keys_;                             // Super+Z: arrows and Enter choose
+    uint8_t  pad_[232];
+};
+static_assert(sizeof(SnapPanel) == 256);
+
+struct SnapPlace {
+    uint32_t surface_id_;
+    uint32_t group_;                               // 0: it starts one
+    uint8_t  layout_, zone_;
+    uint8_t  pad_[246];
+};
+static_assert(sizeof(SnapPlace) == 256);
+
+struct SnapAssist {
+    uint32_t group_;
+    uint8_t  layout_, zone_, count_, pad0_;
+    int16_t  x_, y_, w_, h_;                       // the zone, logical
+    uint32_t ids_[60];                             // the one used last first
+};
+static_assert(sizeof(SnapAssist) == 256);
+
+struct TaskbarSpot { uint32_t surface_id_; int16_t x_, y_; };   // its button's middle, logical
+struct TaskbarSpots {
+    uint32_t    count_;
+    TaskbarSpot spots_[31];
+    uint8_t     pad_[4];
+};
+static_assert(sizeof(TaskbarSpots) == 256);
 
 struct OpenHere {
     char app_[96];           // its program's path, or "com.freebsdx.notes"
@@ -363,7 +414,9 @@ struct WindowRow {
     uint32_t minimized_;
     uint16_t w_, h_;           // its content, for a picture's shape
     char     app_[64];         // "com.freebsdx.notes", or "" where it isn't known
-    char     title_[160];
+    char     title_[152];
+    uint32_t snap_group_;      // snapped with others (#38), 0: not
+    uint8_t  snap_layout_, snap_zone_;
 };
 static_assert(sizeof(WindowRow) <= 256);
 
@@ -484,7 +537,16 @@ enum class MimeOpcode : uint32_t {
     QueryHandler      = 0x01, // request→response: get default handler for a file/type
     SetDefaultHandler = 0x02, // request (no response): override the default handler
     ListHandlers      = 0x03, // request→response: list all capable apps for a type
+    // MimeHandlerAt → MimeHandlerList: the index_-th that can open it (count_ 0: none),
+    // the default first. "Open with…" asks for each in turn (#39).
+    HandlerAt         = 0x04,
 };
+struct MimeHandlerAt {
+    char     path_[248];  // a file's name (its ending says its type)
+    uint32_t is_path_;    // 1 (else path_ is a type: "text/plain")
+    uint32_t index_;
+};
+static_assert(sizeof(MimeHandlerAt) == 256);
 
 // Request payload for QueryHandler and ListHandlers.
 // Set is_path_=1 to detect the MIME type from the file extension in path_;
@@ -1062,6 +1124,7 @@ enum class AppTimeLimitOpcode : uint32_t {
     LimitReached  = 0x05, // broadcast: AppTimeLimitReached (shell shows "Time's up")
     Extend        = 0x06, // AppTimeLimitAppRequest (minutes_) → ack: more time today
     CloseApp      = 0x07, // AppTimeLimitAppRequest → ack: close the app's windows
+    ListUsage    = 0x08, // uint32_t page → AppTimeLimitPage: what was in use today, the longest first (limit 0: none)
 };
 
 struct AppTimeLimitPage {

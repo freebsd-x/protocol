@@ -23,6 +23,14 @@ enum class FilesOpcode : uint32_t {
     Hold      = 0x09,   // FilesJob (copy or move); [item…]: to be pasted, in any Files window
     Held      = 0x0a,   // nothing → fd: [item…]; job_: the verb, 0 if nothing's held
     ArchiveList = 0x0b, // [archive, password] → fd: FilesEntry records, each name its path in the archive
+    NewFile   = 0x0c,   // [parent, name] → text_: the name it got (an empty file; #39)
+    Picture   = 0x0d,   // [a PNG or JPEG] → fd: what's in it, for the desktop's icons (#39) to
+                        // make a small picture of. (Read here, decoded there, in its sandbox:
+                        // never in the compositor.)
+    Drag      = 0x0e,   // FilesDrag; [item…]: what a window starts dragging, for the one it's
+                        // dropped on (the desktop and Files windows are other processes)
+    Dragged   = 0x0f,   // [the dropped path] → fd: [item…] if that's the first of what's being
+                        // dragged (and it started within a minute); job_ 1 if it may be moved
     Event     = 0x10,   // → the app
 };
 
@@ -35,7 +43,8 @@ enum class FilesOpcode : uint32_t {
 // of it without any wanted; more than one thing goes in a folder named after the archive.
 enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5, Undo = 6, Pack = 7, Unpack = 8 };
 
-struct FilesList { uint32_t hidden_; };      // 1: also what starts with a dot
+struct FilesList { uint32_t hidden_; };
+struct FilesDrag { uint32_t changeable_; };   // 0: from a snapshot (copied, never moved)      // 1: also what starts with a dot
 
 struct FilesJob { FilesVerb verb_; };
 struct FilesAnswer {

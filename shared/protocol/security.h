@@ -71,9 +71,13 @@ enum class LockOpcode : uint32_t {
 struct LockState {
     uint32_t locked_;        // 1 = screen is currently locked
     uint32_t timeout_secs_;  // current idle-before-lock timeout; 0 = never
-    uint8_t  pad_[248];
+    // An Unlock's answer, when it was refused: how long before the next try is taken,
+    // and whether that's because there were too many (carved from the padding).
+    uint32_t retry_after_s_;
+    uint32_t locked_out_;
+    uint8_t  pad_[240];
 };
-static_assert(sizeof(LockState) <= 256);
+static_assert(sizeof(LockState) == 256);
 
 struct LockAuthRequest {
     char     username_[64];  // local username; empty = PAM uses current user
@@ -656,5 +660,59 @@ struct TrustedDeviceRequest {
     uint8_t  pad_[188]; // 64+4+188 = 256
 };
 static_assert(sizeof(TrustedDeviceRequest) == 256);
+
+// ── com.freebsdx.Accounts (#37): Settings' Accounts page ──
+// The caller's own account, and the people who can sign in. What changes goes
+// through the root broker's account.* actions; each change answers AccountResult
+// and, if it was done, a Changed broadcast follows (no payload: ask again).
+enum class AccountsOpcode : uint32_t {
+    Me           = 0x01, // → AccountPerson (the caller)
+    People       = 0x02, // page (uint32) → AccountPage
+    SetPicture   = 0x03, // AccountPictureRequest → AccountResult
+    SetName      = 0x04, // AccountNameRequest → AccountResult
+    SetPassword  = 0x05, // AccountPasswordRequest → AccountResult
+    AddPerson    = 0x06, // AccountAddRequest → AccountResult
+    RemovePerson = 0x07, // AccountRemoveRequest → AccountResult
+    Changed      = 0x08, // broadcast
+};
+
+struct AccountPerson {      // 120 B
+    char     login_[17];
+    char     full_name_[65];
+    uint8_t  admin_;        // in wheel
+    uint8_t  has_picture_;  // one is kept for the sign-in screen
+    uint8_t  me_;
+    uint8_t  pad_[35];
+};
+static_assert(sizeof(AccountPerson) == 120);
+
+struct AccountPage {
+    uint32_t      page_, total_, count_, has_more_;
+    AccountPerson entries_[2];   // 16 + 240 = 256
+};
+static_assert(sizeof(AccountPage) == 256);
+
+// A picture file of the caller's (PNG or JPEG, at most 2 MiB); empty: none again.
+struct AccountPictureRequest { char path_[256]; };
+struct AccountNameRequest    { char full_name_[65]; uint8_t pad_[191]; };
+struct AccountPasswordRequest { char current_[128]; char next_[128]; };   // scrubbed once used
+struct AccountAddRequest {
+    char    login_[17];
+    uint8_t admin_;
+    char    full_name_[65];
+    char    password_[128];
+    uint8_t pad_[45];
+};
+struct AccountRemoveRequest  { char login_[17]; uint8_t delete_files_; uint8_t pad_[238]; };
+static_assert(sizeof(AccountPictureRequest) == 256 && sizeof(AccountNameRequest) == 256 &&
+              sizeof(AccountPasswordRequest) == 256 && sizeof(AccountAddRequest) == 256 &&
+              sizeof(AccountRemoveRequest) == 256);
+
+// 0: done. Otherwise why not, as the root broker said it (a negative errno):
+// -EACCES the current password isn't right; -EPERM not an administrator (or not theirs);
+// -EEXIST that name is taken; -EBUSY not oneself; -EINVAL not something it takes;
+// -EFTYPE not a picture; -ENOENT no such one; -ENOTCONN the broker isn't there.
+struct AccountResult { int32_t result_; uint8_t pad_[252]; };
+static_assert(sizeof(AccountResult) == 256);
 
 }  // namespace fbx::shared

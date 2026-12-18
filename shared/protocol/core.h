@@ -212,6 +212,11 @@ enum class InputEventType : uint32_t {
     // 0 = none of yours). Its MouseMoves are relative to that surface's origin.
     PointerSurface = 46,
 
+    // Super+. : the emoji window (consumed by xshell). (48 is left for the start menu.)
+    EmojiToggle = 49,
+    SnapLayoutsToggle = 50,     // Super+Z: the focused window's snap layouts (#38)
+    WidgetsToggle = 51,         // Super+W: the widgets board (#40; consumed by xshell)
+
     // Input method → the focused field: what's before the caret, and where is it on
     // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.
     ImeQuery = 47,
@@ -284,6 +289,10 @@ enum class RenderMessageStatus : uint32_t {
 // unlock, leaving the desktop (999) untouched.
 constexpr uint32_t kShellSurfaceId = 999;
 constexpr uint32_t kLockSurfaceId  = 998;
+// The desktop's icons (#39): Files' `--desktop`, full screen and see-through, under every
+// window and over the wallpaper. A shell surface the compositor doesn't trust: it gets the
+// presses on the bare desktop, and nothing more than an app may do.
+constexpr uint32_t kDesktopSurfaceId = 997;
 
 struct RenderMessage {
     uint32_t surface_id_;

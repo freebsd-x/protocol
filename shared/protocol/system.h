@@ -401,7 +401,9 @@ enum class UpdateOpcode : uint32_t {
 
 struct UpdateAvailableState {
     uint32_t count_;     // packages with pending updates (0 = system is up-to-date)
-    uint8_t  pad_[252];
+    // Which: a line each ("tailscale 1.106.4_1 → 1.106.6"), as many whole lines as
+    // fit, NUL-terminated. Empty from a sender that doesn't say.
+    char     names_[252];
 };
 static_assert(sizeof(UpdateAvailableState) <= 256);
 

@@ -271,7 +271,10 @@ enum class RenderMessageStatus : uint32_t {
     CloseRequested = 15,
     // Client→server: what of a title bar the client draws itself (kDrawsBar) takes
     // clicks, as stretches of it from left to right. See kDrawsBar.
-    BarSpans = 16
+    BarSpans = 16,
+    // Server→client: the window is hidden (width_ 0: another tab of its group is in
+    // front of it) or shown again (width_ 1). A hidden one needn't draw.
+    Visibility = 17
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock

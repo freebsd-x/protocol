@@ -823,6 +823,7 @@ static_assert(sizeof(DataSaverRequest) == 256);
 // (xserver/fetch_policy.h) and relays it to the xfetch daemon, which does the
 // HTTP(S) and keeps a disk cache; the body comes back as a read-only
 // shared-memory fd attached to the reply (bodies outgrow a 256-byte payload).
+constexpr uint32_t kTabBehind = 1;   // TabOpen: the new tab opened behind the one it's opened from
 enum class FetchOpcode : uint32_t {
     Get              = 0x01,  // app → compositor: FetchRequest; reply FetchReply (+ fd when ok)
     Connect          = 0x02,  // app → compositor: NetConnectRequest; reply NetConnectReply (+ socket when ok)
@@ -834,6 +835,16 @@ enum class FetchOpcode : uint32_t {
     // The new process: FetchRequest.url_ is the token; reply FetchReply Ok + fd with
     // what was handed over. Once only. Its window takes the old one's place.
     TakeHandoff      = 0x04,
+    // The Browser's tabs (one process each): a new tab, its state attached as Handoff's; this one
+    // stays, the new one goes right after it in the group, shown in its place (or, with
+    // FetchRequest.flags_ kTabBehind, behind it). Reply Ok once it has.
+    TabOpen          = 0x05,
+    // Show tab FetchRequest.flags_ of this one's group in its place. Reply Ok.
+    TabShow          = 0x06,
+    // This one's group: reply Ok + fd "<own index>\n" then a title a line.
+    TabList          = 0x07,
+    // Tab (flags_ >> 16) of this one's group moved to (flags_ & 0xffff). Reply Ok.
+    TabMove          = 0x08,
     ProviderRegister = 0x10,  // xfetch → compositor: "I serve com.freebsdx.Fetch"
     ProviderReply    = 0x11,  // xfetch → compositor: FetchReply (+ fd) for a relayed Get
 };

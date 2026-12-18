@@ -64,8 +64,8 @@ struct AudioVolumeState {       // ≤ 256
 static_assert(sizeof(AudioVolumeState) <= 256);
 
 struct AudioVolumeRequest {     // 256 bytes
-    uint32_t volume_;           // 0-100; 0xFF = leave unchanged (Mute-only call)
-    uint32_t muted_;            // 1=mute, 0=unmute, 0xFF=toggle
+    uint32_t volume_;           // 0-100 (above 0 also unmutes); 0xFF = leave unchanged
+    uint32_t muted_;            // 1=mute, 0=unmute, 0xFF = leave unchanged (toggle: Mute)
     uint8_t  pad_[248];
 };
 static_assert(sizeof(AudioVolumeRequest) == 256);

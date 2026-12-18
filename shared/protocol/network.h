@@ -37,7 +37,11 @@ static_assert(sizeof(WifiScanPage) <= 256);
 
 struct WifiScanRequest {
     uint32_t page_;    // which page to fetch
-    uint8_t  pad_[252];
+    // Non-zero: page 0 is the last scan's results, without starting a new scan.
+    // (A list that refreshes on NetworkChanged sets it: a scan ends with
+    // NetworkChanged, so asking for a new one there never stops.)
+    uint8_t  cached_only_;
+    uint8_t  pad_[251];
 };
 static_assert(sizeof(WifiScanRequest) <= 256);
 

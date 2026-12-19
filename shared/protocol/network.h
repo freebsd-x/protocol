@@ -865,6 +865,18 @@ enum class FetchOpcode : uint32_t {
     // FetchRequest.flags_ = the id: the shell opens the finished file (kDownloadOpenFile in
     // url_[0]) with its app, or the Downloads folder in Files. Reply Ok.
     DownloadOpen     = 0x0C,
+    // The Browser's tabs kept for later (the browser and xwebview only). TabState: this
+    // tab's state attached (as Handoff's), sent as each page is shown; the open tabs' are
+    // kept in ~/.freebsdx/browser/session. Reply Ok.
+    TabState         = 0x0D,
+    // This tab is being closed (Ctrl+W, its ✕): its state goes on the closed tabs (25 at
+    // most), to be opened again. Reply Ok.
+    TabClosed        = 0x0E,
+    // The tab closed last, taken off that list: reply Ok + fd, its state; Unavailable if none.
+    TabReopen        = 0x0F,
+    // A Browser started on its own (no address): the tabs open when it last ended, if no
+    // other tab is open. Reply Ok + fd, "<length>\n<state>" for each; Unavailable if none.
+    SessionRestore   = 0x13,
     ProviderRegister = 0x10,  // xfetch → compositor: "I serve com.freebsdx.Fetch"
     ProviderReply    = 0x11,  // xfetch → compositor: FetchReply (+ fd) for a relayed Get
     // xfetch → compositor, for a kFetchDownload: FetchReply.size_ = the whole size, once

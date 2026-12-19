@@ -851,8 +851,25 @@ enum class FetchOpcode : uint32_t {
     TabList          = 0x07,
     // Tab (flags_ >> 16) of this one's group moved to (flags_ & 0xffff). Reply Ok.
     TabMove          = 0x08,
+    // The Browser's downloads, kept by the compositor (so closing the tab doesn't end one):
+    // the file goes in ~/Downloads as "<name>.part", streamed there by xfetch (no size
+    // limit), and is renamed to its name when it's all come. The browser and xwebview only.
+    // Download: FetchRequest (flags_ kFetchCookies as for a page), the attached descriptor
+    // holding "<url>\n<file name it suggests>\n"; reply Ok + fd "<id>\n<file name>\n".
+    Download         = 0x09,
+    // Every download since the compositor started: reply Ok + fd, a line each, newest
+    // first: "<id>\t<state>\t<received>\t<total>\t<file name>\n" (state: DownloadState;
+    // total 0 if unknown).
+    DownloadList     = 0x0A,
+    DownloadCancel   = 0x0B,  // FetchRequest.flags_ = the id. Reply Ok.
+    // FetchRequest.flags_ = the id: the shell opens the finished file (kDownloadOpenFile in
+    // url_[0]) with its app, or the Downloads folder in Files. Reply Ok.
+    DownloadOpen     = 0x0C,
     ProviderRegister = 0x10,  // xfetch → compositor: "I serve com.freebsdx.Fetch"
     ProviderReply    = 0x11,  // xfetch → compositor: FetchReply (+ fd) for a relayed Get
+    // xfetch → compositor, for a kFetchDownload: FetchReply.size_ = the whole size, once
+    // it's known (Content-Length).
+    ProviderProgress = 0x12,
 };
 
 enum class FetchStatus : int32_t {
@@ -863,7 +880,14 @@ enum class FetchStatus : int32_t {
     Unavailable  = 4,   // no fetch daemon
     BadRequest   = 5,
     HttpError    = 6,   // non-2xx; http_status_ says which
+    // A kFetchNavigate that's a file to keep, not a page to show (an attachment, or a type
+    // the engine doesn't show): nothing more of it is fetched. The attached body is
+    // "<final url>\n<content type>\n<size, or empty>\n<the file name it gives, or empty>\n".
+    Download     = 7,
 };
+
+enum class DownloadState : uint32_t { Active = 0, Done = 1, Failed = 2, Cancelled = 3 };
+inline constexpr char kDownloadOpenFile = 'f';   // DownloadOpen: the file, not its folder
 
 // FetchRequest flags. kFetchWeb: browsing, for the one client allowed to (see
 // fetch_policy.h): any public host, redirects followed, and a body that starts with
@@ -891,6 +915,12 @@ inline constexpr uint32_t kFetchDocCookie = 32;
 // From the compositor to xfetch only (an app's own is dropped): a host the app's bundle
 // names and the user allowed. https, public addresses, no redirects, nothing cached.
 inline constexpr uint32_t kFetchAppHost = 64;
+// With kFetchWeb, a page being gone to: one that's a file to keep is answered Download.
+inline constexpr uint32_t kFetchNavigate = 128;
+// From the compositor to xfetch only: a download. The attached descriptor is the file to
+// write it to, which holds "<url>\n" to start with (read, then emptied). Gone from its
+// folder (cancelled): the transfer stops.
+inline constexpr uint32_t kFetchDownload = 256;
 
 struct FetchRequest {
     uint32_t flags_;

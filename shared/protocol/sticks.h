@@ -1,8 +1,8 @@
 #pragma once
 
-// com.freebsdx.Sticks: USB sticks and memory cards. The desktop sees one plugged in and
-// tells the shell; it's opened (mounted) when the user says so, and ejected before it's
-// taken out. For the shell, Files and Disk Manager.
+// com.freebsdx.Sticks: USB sticks, memory cards, phones (MTP) and cameras (PTP). The desktop
+// sees one plugged in and tells the shell; it's opened (mounted) when the user says so, and
+// ejected before it's taken out. For the shell, Files and Disk Manager.
 
 #include <cstdint>
 
@@ -16,12 +16,14 @@ enum class StickOpcode : uint32_t {
     Event   = 0x05,  // the desktop → the shell: StickEvent
 };
 
+enum class StickKind : uint32_t { Stick = 0, Card = 1, Phone = 2, Camera = 3 };
+
 struct StickInfo {
     char     dev_[20];        // "da0s1"
     char     name_[64];       // what it's called, or its size and kind
     char     path_[104];      // where it's open; empty: it isn't
     uint64_t bytes_, free_;   // free_: only while it's open
-    uint32_t card_;           // a memory card, not a USB stick
+    uint32_t kind_;           // StickKind: a USB stick, a memory card, a phone or a camera
     uint32_t unreadable_;     // tried, and nothing here can read it
 };
 static_assert(sizeof(StickInfo) == 216);

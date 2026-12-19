@@ -32,6 +32,7 @@ enum class FilesOpcode : uint32_t {
     Dragged   = 0x0f,   // [the dropped path] → fd: [item…] if that's the first of what's being
                         // dragged (and it started within a minute); job_ 1 if it may be moved
     Event     = 0x10,   // → the app
+    Fetch     = 0x11,   // [a file on a phone or camera] → fd: [the path of a copy of it here, to open]
 };
 
 // Undo: the last rename, new folder, copy, move or move to the Trash of the same window.

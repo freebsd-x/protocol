@@ -174,6 +174,12 @@
 #define ICON_TOUCH                "\U0010F8A5"
 #define ICON_EYE                  "\U0010F8A6"
 #define ICON_EYE_OFF              "\U0010F8A7"
+#define ICON_FOLDER_COLOR         "\U0010F8A8"
+#define ICON_FILE_COLOR           "\U0010F8A9"
+#define ICON_HOME_COLOR           "\U0010F8AA"
+#define ICON_TRASH_COLOR          "\U0010F8AB"
+#define ICON_SNAPSHOTS_COLOR      "\U0010F8AC"
+#define ICON_DRIVE_COLOR          "\U0010F8AD"
 
 namespace fbx::shared {
 
@@ -348,6 +354,12 @@ inline constexpr IconName kIcons[] = {
     {"\U0010F8A5", "touch", "👆"},
     {"\U0010F8A6", "eye", "👁"},
     {"\U0010F8A7", "eye-off", "⊘"},
+    {"\U0010F8A8", "folder-color", "📁"},
+    {"\U0010F8A9", "file-color", "📄"},
+    {"\U0010F8AA", "home-color", "🏠"},
+    {"\U0010F8AB", "trash-color", "🗑"},
+    {"\U0010F8AC", "snapshots-color", "🗂"},
+    {"\U0010F8AD", "drive-color", "🖴"},
 };
 
 // Text with its icons' signs in their places.

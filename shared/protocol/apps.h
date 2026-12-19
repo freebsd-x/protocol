@@ -640,4 +640,40 @@ struct ReminderActionRequest {
 };
 static_assert(sizeof(ReminderActionRequest) == 256);
 
+// ─── com.freebsdx.WebData — the Browser's bookmarks and history ──────────────────────────
+// Kept by the compositor (~/.freebsdx/browser), for the browser and xwebview only. Texts go
+// in a memory object: "<url>\n<title>\n" to send; lines of tab-separated fields back.
+enum class WebDataOpcode : uint32_t {
+    // memory "<url>\n<title>\n"; WebDataRequest.flags_ kWebDataAdd or 0 (removed) → WebDataReply
+    Bookmark  = 0x01,
+    // → WebDataReply (count_) + memory, a line each in the order made: "<url>\t<title>\n"
+    Bookmarks = 0x02,
+    // A page shown: memory "<url>\n<title>\n" → WebDataReply
+    Visit     = 0x03,
+    // WebDataRequest (query_: words in the address or title, "" for all; limit_) → WebDataReply
+    // + memory, newest first: "<url>\t<title>\t<last visit, unix seconds>\t<visits>\n"
+    History   = 0x04,
+    // WebDataRequest (query_: what's typed; limit_) → WebDataReply + memory, best first:
+    // "<b for a bookmark, h for history>\t<url>\t<title>\n"
+    Suggest   = 0x05,
+    // memory "<url>\n": that page out of history; no memory: all of it → WebDataReply
+    Forget    = 0x06,
+    Changed   = 0xFF,   // broadcast: bookmarks or history changed
+};
+inline constexpr uint32_t kWebDataAdd = 1;
+
+struct WebDataRequest { // 256 bytes
+    uint32_t flags_;
+    uint32_t limit_;
+    char     query_[248];
+};
+static_assert(sizeof(WebDataRequest) == 256);
+
+struct WebDataReply { // 256 bytes
+    uint32_t ok_;        // 1: done (and, for a change, on the disk)
+    uint32_t count_;     // how many lines came
+    uint8_t  pad_[248];
+};
+static_assert(sizeof(WebDataReply) == 256);
+
 }  // namespace fbx::shared

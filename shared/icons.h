@@ -362,14 +362,47 @@ inline constexpr IconName kIcons[] = {
     {"\U0010F8AD", "drive-color", "🖴"},
 };
 
+// An icon at a level below its top (U+10FC00 on), and its icon's sign.
+inline constexpr IconName kIconLevels[] = {
+    {"\U0010FC00", "volume", "🔊"},
+    {"\U0010FC01", "volume", "🔊"},
+    {"\U0010FC02", "wifi", "▁▃▅▇"},
+    {"\U0010FC03", "wifi", "▁▃▅▇"},
+    {"\U0010FC04", "wifi", "▁▃▅▇"},
+    {"\U0010FC05", "battery", "🔋"},
+    {"\U0010FC06", "battery", "🔋"},
+    {"\U0010FC07", "battery", "🔋"},
+};
+
+// An icon that shows a value (0 to 1: Wi-Fi's strength, the volume, the battery) at that
+// value: its parts lit up to there, the rest fainter. Any other icon is as it is.
+[[nodiscard]] inline std::string iconAt(std::string_view icon, double value) {
+    if (icon == "\U0010F846") {   // volume
+        if (value < 0.01) return "\U0010FC00";
+        if (value < 0.5) return "\U0010FC01";
+    }
+    if (icon == "\U0010F850") {   // wifi
+        if (value < 0.3) return "\U0010FC02";
+        if (value < 0.6) return "\U0010FC03";
+        if (value < 0.9) return "\U0010FC04";
+    }
+    if (icon == "\U0010F85A") {   // battery
+        if (value < 0.15) return "\U0010FC05";
+        if (value < 0.5) return "\U0010FC06";
+        if (value < 0.85) return "\U0010FC07";
+    }
+    return std::string(icon);
+}
+
 // Text with its icons' signs in their places.
 [[nodiscard]] inline std::string withSigns(std::string_view text) {
     std::string out;
     for (size_t i = 0; i < text.size();) {
-        // U+10F800..U+10FBFF: F4 8F A0..AF 80..BF
+        // U+10F800..U+10FFFF: F4 8F A0..BF 80..BF
         if (i + 3 < text.size() && text[i] == '\xF4' && text[i + 1] == '\x8F') {
             const size_t n = (static_cast<unsigned char>(text[i + 2]) - 0xA0u) * 64u + (static_cast<unsigned char>(text[i + 3]) - 0x80u);
             if (n < sizeof(kIcons) / sizeof(kIcons[0])) { out += kIcons[n].sign; i += 4; continue; }
+            if (n >= 1024 && n - 1024 < sizeof(kIconLevels) / sizeof(kIconLevels[0])) { out += kIconLevels[n - 1024].sign; i += 4; continue; }
         }
         out += text[i++];
     }

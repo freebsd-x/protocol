@@ -216,6 +216,7 @@ enum class InputEventType : uint32_t {
     EmojiToggle = 49,
     SnapLayoutsToggle = 50,     // Super+Z: the focused window's snap layouts (#38)
     WidgetsToggle = 51,         // Super+W: the widgets board (#40; consumed by xshell)
+    AssistantListen = 52,       // Super+H: the Assistant, listening (consumed by xshell)
 
     // Input method → the focused field: what's before the caret, and where is it on
     // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.

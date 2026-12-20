@@ -18,7 +18,7 @@ enum class PowerOpcode : uint32_t {
     GetLidPolicy    = 0x06,  // → PowerLidPolicyRequest (any app)
     SetSleepTimeout = 0x07,  // PowerSleepTimeoutRequest (non-sandboxed)
     GetSleepTimeout = 0x08,  // → PowerSleepTimeoutRequest (any app)
-    PowerChanged    = 0x09,  // broadcast: AC↔battery state change
+    PowerChanged    = 0x09,  // broadcast: plugged in or out, or the battery's percent or state changed
 };
 
 enum class PowerLidAction : uint32_t {
@@ -31,9 +31,11 @@ enum class PowerLidAction : uint32_t {
 struct PowerState {
     uint32_t on_ac_;          // 1 = plugged in, 0 = on battery
     uint32_t battery_life_;   // 0–100 %
-    uint32_t battery_state_;  // 0=discharging, 1=charging, 2=full, 3=absent
+    uint32_t battery_state_;  // 0=discharging, 1=charging, 2=full (or plugged in, not charging), 3=absent
     uint32_t time_remaining_; // minutes until empty; 0xFFFFFFFF = unknown
-    uint8_t  pad_[240];
+    uint32_t time_to_full_;   // minutes until full, while charging; 0xFFFFFFFF = unknown
+    uint32_t critical_;       // 1: nearly empty, on battery (it sleeps soon unless plugged in)
+    uint8_t  pad_[232];
 };
 static_assert(sizeof(PowerState) <= 256);
 

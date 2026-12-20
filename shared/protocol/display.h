@@ -581,13 +581,16 @@ enum class ScreenTimeoutOpcode : uint32_t {
 
 struct ScreenTimeoutState {
     uint32_t timeout_secs_; // 0 = never, else seconds without input before the screen goes dark
-    uint8_t  pad_[252];     // 4+252 = 256
+                            // (the one in use now: on battery or plugged in)
+    uint32_t plugged_in_secs_, on_battery_secs_;   // each of them
+    uint8_t  pad_[244];     // 12+244 = 256
 };
 static_assert(sizeof(ScreenTimeoutState) == 256);
 
 struct ScreenTimeoutRequest {
     uint32_t timeout_secs_;
-    uint8_t  pad_[252];
+    uint32_t which_;        // PowerSource: 0 both, 1 plugged in, 2 on battery
+    uint8_t  pad_[248];
 };
 static_assert(sizeof(ScreenTimeoutRequest) <= 256);
 

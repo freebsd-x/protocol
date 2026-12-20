@@ -45,9 +45,15 @@ struct PowerLidPolicyRequest {
 };
 static_assert(sizeof(PowerLidPolicyRequest) <= 256);
 
+// Which a setting is for (screen off, sleep): a laptop has one for each.
+enum class PowerSource : uint32_t { Both = 0, PluggedIn = 1, OnBattery = 2 };
+
+// Set: seconds_ for which_. Get's answer: seconds_ the one in use now, and each of them.
 struct PowerSleepTimeoutRequest {
     uint32_t seconds_;  // 0 = never sleep
-    uint8_t  pad_[252];
+    uint32_t which_;    // PowerSource
+    uint32_t plugged_in_secs_, on_battery_secs_;
+    uint8_t  pad_[240];
 };
 static_assert(sizeof(PowerSleepTimeoutRequest) <= 256);
 

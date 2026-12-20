@@ -321,6 +321,10 @@ enum class ShellOpcode : uint32_t {
     // cards; at most 8), drawn again over the windows and taking the pointer there.
     // count_ 0 clears them. Only from the client whose surface kDesktopSurfaceId is (#39).
     DesktopLift       = 0x12,
+    // All the windows (three fingers up). compositor→shell: uint32_t 1 to show them, 0 to put
+    // them away; shell→compositor: uint32_t 0 when it's put away (a window picked, Esc, a
+    // click on nothing), so three fingers down shows the desktop again.
+    AllWindows        = 0x13,
 };
 
 struct SnapPanel {

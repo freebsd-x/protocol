@@ -28,7 +28,40 @@ enum class AudioOpcode : uint32_t {
     ListStreams     = 0x09,  // uint32_t page → AudioStreamPage (active streams)
     Mute           = 0x0A,  // AudioVolumeRequest.muted_=1 or toggle
     VolumeChanged  = 0x0B,  // broadcast: master volume or device changed
+    // The microphone, through the desktop (as an output is): AudioInputRequest →
+    // AudioInputReply + SCM_RIGHTS fd when status_ is Ok. The fd is read: 16-bit
+    // little-endian samples, channels_ interleaved, at sample_rate_, from the input
+    // chosen (the built-in one, or a headset's while it's connected), as long as it's
+    // open; closing it stops the recording. Needs the microphone permission; refused
+    // while the microphone is blocked (Privacy), and closed when it's blocked later.
+    OpenInput        = 0x0C,
+    SetDefaultSource = 0x0D,  // AudioDeviceRequest: the input to use ("" = automatic)
 };
+
+enum class AudioInputStatus : uint32_t {
+    Ok       = 0,
+    Blocked  = 1,   // the microphone is blocked (Privacy)
+    Denied   = 2,   // this app may not use it
+    NoDevice = 3,   // no input to record from
+    Failed   = 4,   // it couldn't be opened
+};
+
+struct AudioInputRequest {      // 256 bytes
+    uint32_t sample_rate_;      // wanted, 8000-48000 (0: 16000)
+    uint32_t channels_;         // 1 or 2 (0: 1)
+    uint8_t  pad_[248];
+};
+static_assert(sizeof(AudioInputRequest) == 256);
+
+struct AudioInputReply {        // ≤ 256
+    uint32_t status_;           // AudioInputStatus
+    uint32_t sample_rate_;      // what the fd carries
+    uint32_t channels_;
+    char     name_[40];         // the input's, e.g. "Built-in Microphone", "QCY-T13"
+    char     path_[16];         // "/dev/dsp", "bt:84ac6044106d"
+    uint8_t  pad_[188];
+};
+static_assert(sizeof(AudioInputReply) == 256);
 
 // Describes one OSS audio device (output or capture).
 struct AudioDevice {            // 64 bytes

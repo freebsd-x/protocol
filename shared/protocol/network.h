@@ -877,6 +877,8 @@ enum class FetchOpcode : uint32_t {
     // A Browser started on its own (no address): the tabs open when it last ended, if no
     // other tab is open. Reply Ok + fd, "<length>\n<state>" for each; Unavailable if none.
     SessionRestore   = 0x13,
+    // Every site's cookies gone (the Browser's settings; the browser only). Reply Ok.
+    ClearCookies     = 0x14,
     ProviderRegister = 0x10,  // xfetch → compositor: "I serve com.freebsdx.Fetch"
     ProviderReply    = 0x11,  // xfetch → compositor: FetchReply (+ fd) for a relayed Get
     // xfetch → compositor, for a kFetchDownload: FetchReply.size_ = the whole size, once
@@ -896,6 +898,7 @@ enum class FetchStatus : int32_t {
     // the engine doesn't show): nothing more of it is fetched. The attached body is
     // "<final url>\n<content type>\n<size, or empty>\n<the file name it gives, or empty>\n".
     Download     = 7,
+    Cancelled    = 8,   // a Download kDownloadAskWhere: the user didn't pick a place
 };
 
 enum class DownloadState : uint32_t { Active = 0, Done = 1, Failed = 2, Cancelled = 3 };
@@ -933,6 +936,12 @@ inline constexpr uint32_t kFetchNavigate = 128;
 // write it to, which holds "<url>\n" to start with (read, then emptied). Gone from its
 // folder (cancelled): the transfer stops.
 inline constexpr uint32_t kFetchDownload = 256;
+// Download: the user picks where it goes (the shell's save dialog, the name suggested,
+// in ~/Downloads to start with), not straight into ~/Downloads. Cancelled if they don't.
+inline constexpr uint32_t kDownloadAskWhere = 512;
+// From the compositor to xfetch only (an app's own is dropped): every cookie forgotten,
+// and the jar's file emptied. Nothing goes to the network.
+inline constexpr uint32_t kFetchClearCookies = 1024;
 
 struct FetchRequest {
     uint32_t flags_;

@@ -13,6 +13,7 @@ enum class NetworkOpcode : uint32_t {
     Connect        = 0x03,  // WifiConnectRequest (non-sandboxed)
     Disconnect     = 0x04,  // fire-and-forget (non-sandboxed)
     NetworkChanged = 0x05,  // broadcast: connection state changed
+    Reconnect      = 0x06,  // fire-and-forget: back to the saved network (Wi-Fi on again)
 };
 
 struct WifiNetwork {

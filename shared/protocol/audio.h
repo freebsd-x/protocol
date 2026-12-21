@@ -71,7 +71,8 @@ static_assert(sizeof(AudioInputReply) == 256);
 struct AudioDevice {            // 64 bytes
     char     name_[40];         // human-readable, e.g. "Built-in Output"
     char     path_[16];         // e.g. "/dev/dsp0"
-    uint32_t is_default_;       // 1 = currently selected default
+    uint32_t is_default_;       // bit 0: currently selected default (an input: the one in use);
+                                // bit 1 (inputs): the user's choice, not automatic
     uint32_t channels_;         // 2 = stereo
 };
 static_assert(sizeof(AudioDevice) == 64);

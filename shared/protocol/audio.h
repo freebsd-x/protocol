@@ -237,45 +237,6 @@ struct MicMuteRequest {
 };
 static_assert(sizeof(MicMuteRequest) <= 256);
 
-// ── Audio Output ──────────────────────────────────────────────────────────────
-// com.freebsdx.AudioOutput — enumerate and switch audio sink devices.
-// Complements the volume slider already in QS; lets the user pick which output
-// device is active (speakers, headphones, HDMI, Bluetooth sink, etc.).
-//
-// Flow:
-//   1. xshell calls ListSinks on connect to populate the pill row.
-//   2. SetActiveSink sends the desired sink id_[].
-//   3. SinkChanged broadcast fires when the active sink changes externally
-//      (e.g. headphones plugged in).
-
-enum class AudioOutputOpcode : uint32_t {
-    ListSinks     = 0x01, // page (uint32) → AudioSinkPage
-    SetActiveSink = 0x02, // AudioSinkSelectRequest → ack + broadcast
-    SinkChanged   = 0x03, // broadcast: AudioSinkPage (page 0, refreshed list)
-};
-
-struct AudioSinkEntry {     // 64 B
-    char     name_[48];     // display name, e.g. "Built-in Speakers"
-    char     id_[12];       // opaque sink identifier (null-terminated)
-    uint32_t active_;       // 1 = currently selected output
-};                          // 48+12+4 = 64
-static_assert(sizeof(AudioSinkEntry) == 64);
-
-struct AudioSinkPage {
-    uint32_t       page_;
-    uint32_t       total_;
-    uint32_t       count_;     // 0–3
-    uint32_t       has_more_;
-    AudioSinkEntry entries_[3]; // 3 × 64 = 192
-};                              // 16 + 192 = 208 ≤ 256
-static_assert(sizeof(AudioSinkPage) <= 256);
-
-struct AudioSinkSelectRequest {
-    char    id_[12];        // sink id_ to activate
-    uint8_t pad_[244];      // 12+244 = 256
-};
-static_assert(sizeof(AudioSinkSelectRequest) <= 256);
-
 // ── Audio Routing ──────────────────────────────────────────────────────────
 // Flow:
 //   1. Shell calls ListRoutes (paged) on connect → AudioRoutePage per page.

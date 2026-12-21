@@ -8,11 +8,11 @@
 
 namespace fbx::shared {
 
-// What the compositor exits with when fbx-session restart asks: scripts/startx starts
+// What the compositor exits with when xsession restart asks: scripts/startx starts
 // the desktop again on it (EX_TEMPFAIL).
 inline constexpr int kSessionRestartExitCode = 75;
 
-// com.freebsdx.Session: ending the desktop session (Stop, Restart: only fbx-session
+// com.freebsdx.Session: ending the desktop session (Stop, Restart: only xsession
 // may ask). SignOut: the shell's Sign Out; the person's own desktop ends and
 // xsessiond brings the sign-in screen back (without xsessiond's: the compositor's).
 enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2, SignOut = 3 };

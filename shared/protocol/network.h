@@ -880,6 +880,13 @@ enum class FetchOpcode : uint32_t {
     SessionRestore   = 0x13,
     // Every site's cookies gone (the Browser's settings; the browser only). Reply Ok.
     ClearCookies     = 0x14,
+    // A page's WebSocket (the browser and xwebview only): FetchRequest (flags_ kFetchCookies
+    // to send the page's site's cookies), the attached descriptor holding "<ws(s) url>\n
+    // <origin>\n<protocols, comma-separated>\n". Reply Ok + a stream socket carrying the
+    // connection's messages (shared/web_socket_stream.h); xfetch says there whether it opened.
+    // The compositor passes the request on to xfetch as a Get with kFetchWebSocket, the
+    // socket's other end attached.
+    WebSocket        = 0x15,
     ProviderRegister = 0x10,  // xfetch → compositor: "I serve com.freebsdx.Fetch"
     ProviderReply    = 0x11,  // xfetch → compositor: FetchReply (+ fd) for a relayed Get
     // xfetch → compositor, for a kFetchDownload: FetchReply.size_ = the whole size, once
@@ -943,6 +950,10 @@ inline constexpr uint32_t kDownloadAskWhere = 512;
 // From the compositor to xfetch only (an app's own is dropped): every cookie forgotten,
 // and the jar's file emptied. Nothing goes to the network.
 inline constexpr uint32_t kFetchClearCookies = 1024;
+// From the compositor to xfetch only (an app's own is dropped): a page's WebSocket. The
+// attached descriptor is xfetch's end of the stream (shared/web_socket_stream.h), its 'R'
+// request first. Nothing is replied: what becomes of it is said on the stream.
+inline constexpr uint32_t kFetchWebSocket = 2048;
 
 struct FetchRequest {
     uint32_t flags_;

@@ -325,6 +325,10 @@ enum class ShellOpcode : uint32_t {
     // them away; shell→compositor: uint32_t 0 when it's put away (a window picked, Esc, a
     // click on nothing), so three fingers down shows the desktop again.
     AllWindows        = 0x13,
+    // compositor→shell: a press on the bare desktop (no window there, none of the shell's
+    // own): the on-screen keyboard goes, as a click away from a popup closes it. A press in
+    // a window keeps it (it's there to type into one).
+    DesktopPressed    = 0x14,
 };
 
 struct SnapPanel {

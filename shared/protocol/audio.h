@@ -35,11 +35,11 @@ enum class AudioOpcode : uint32_t {
     // open; closing it stops the recording. Needs the microphone permission; refused
     // while the microphone is blocked (Privacy), and closed when it's blocked later.
     OpenInput        = 0x0C,
-    SetDefaultSource = 0x0D,
+    SetDefaultSource = 0x0D,  // AudioDeviceRequest: the input to use ("" = automatic); the desktop's own parts only
     // No payload, a bare reply. The Assistant's listen ended: a headset whose button
     // began it (its voice-recognition button opens the Assistant listening, as Super+H
     // does) is told, and stops showing it.
-    VoiceRecognitionOff = 0x0E,  // AudioDeviceRequest: the input to use ("" = automatic)
+    VoiceRecognitionOff = 0x0E,
 };
 
 enum class AudioInputStatus : uint32_t {

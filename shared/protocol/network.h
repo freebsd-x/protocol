@@ -868,7 +868,7 @@ enum class FetchOpcode : uint32_t {
     DownloadOpen     = 0x0C,
     // The Browser's tabs kept for later (the browser and xwebview only). TabState: this
     // tab's state attached (as Handoff's), sent as each page is shown; the open tabs' are
-    // kept in ~/.freebsdx/browser/session. Reply Ok.
+    // kept in the Browser's data folder, browser/session. Reply Ok.
     TabState         = 0x0D,
     // This tab is being closed (Ctrl+W, its ✕): its state goes on the closed tabs (25 at
     // most), to be opened again. Reply Ok.

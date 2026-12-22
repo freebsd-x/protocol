@@ -8,7 +8,7 @@
 namespace fbx::shared {
 
 // ─── Bookmarks ────────────────────────────────────────────────────────────────
-// com.freebsdx.Bookmarks — persistent bookmark store in ~/.freebsdx-bookmarks.
+// com.freebsdx.Bookmarks — persistent bookmark store in the Browser's data folder (shared/app_data.h).
 //
 enum class BookmarkOpcode : uint32_t {
     Add          = 0x01, // BookmarkRequest → ack
@@ -37,7 +37,7 @@ struct BookmarkRequest {
 static_assert(sizeof(BookmarkRequest) == 256);
 
 // ─── Calendar ─────────────────────────────────────────────────────────────────
-// com.freebsdx.Calendar — the user's events, in ~/.freebsdx/calendar.
+// com.freebsdx.Calendar — the user's events, in the Calendar's data folder.
 //
 // A whole event (shared/personal_data.h: long texts, how it repeats) travels as text in
 // shared memory that comes with the message. The fixed structs hold what a small list
@@ -240,7 +240,7 @@ static_assert(sizeof(CameraRecordResult) == 256);
 
 // ─── Contacts / Address Book (com.freebsdx.Contacts) ──────────────────────────
 // Personal contact storage with vCard (.vcf) import.
-// Persistence: ~/.freebsdx/contacts.
+// Persistence: the Contacts data folder (shared/app_data.h).
 //
 // A whole contact (shared/personal_data.h: every number and address) travels as text in
 // shared memory that comes with the message; ContactEntry holds what a small list shows,
@@ -322,7 +322,7 @@ static_assert(sizeof(ContactsStatusResponse) == 256);
 // Service name: "com.freebsdx.Notes"
 // A whole note (up to 1 MB, shared/personal_data.h) travels as text in shared memory that
 // comes with the message; NoteEntry holds what a small card shows, cut to fit.
-// Persistence: ~/.freebsdx/notes/<id>.note.
+// Persistence: the Notes data folder, notes/<id>.note.
 // Colors: 0=default, 1=yellow, 2=green, 3=blue, 4=pink.
 
 enum class NotesOpcode : uint32_t {
@@ -648,7 +648,7 @@ struct ReminderActionRequest {
 static_assert(sizeof(ReminderActionRequest) == 256);
 
 // ─── com.freebsdx.WebData — the Browser's bookmarks and history ──────────────────────────
-// Kept by the compositor (~/.freebsdx/browser), for the browser and xwebview only. Texts go
+// Kept by the compositor (the Browser's data folder), for the browser and xwebview only. Texts go
 // in a memory object: "<url>\n<title>\n" to send; lines of tab-separated fields back.
 enum class WebDataOpcode : uint32_t {
     // memory "<url>\n<title>\n"; WebDataRequest.flags_ kWebDataAdd or 0 (removed) → WebDataReply

@@ -436,6 +436,14 @@ enum class AppManagerOpcode : uint32_t {
     Uninstall       = 0x03, // request: remove app by identifier
     GetAppInfo      = 0x04, // request→response: details for one app
     InstallProgress = 0x05, // server→all broadcast: async install/uninstall status
+    // Settings > Apps: every app there is (the system's, the person's, and those that
+    // can't be used and why), with what it keeps. uint32 page → AppEntry, one a reply.
+    ListAll         = 0x06,
+    // Reset: AppIdentifierRequest → AppDone. The app is closed if it's open and what it
+    // keeps (its data, its cache, its settings) is deleted; it starts as new.
+    Reset           = 0x07,
+    // AppIdentifierRequest: its data folder shown in Files (made if it isn't there).
+    OpenData        = 0x08,
 };
 
 // Describes one installed application (fits in XBusMessage.payload_ with page header).
@@ -469,6 +477,43 @@ struct AppIdentifierRequest {
     char identifier_[252]; // e.g. "com.freebsdx.texteditor"
 }; // 252 bytes
 static_assert(sizeof(AppIdentifierRequest) <= 256);
+
+// Uninstall's request (identifier_ first, as AppIdentifierRequest: one sent as that
+// keeps the app's data). folder_: a bundle that can't be used, by its folder's name,
+// when it has no identifier to go by.
+struct AppUninstallRequest {
+    char     identifier_[216];
+    char     folder_[32];
+    uint32_t delete_data_;    // 1 = its data, cache and settings go too
+}; // 252 bytes
+static_assert(sizeof(AppUninstallRequest) == 252);
+
+// One of ListAll's.
+enum class AppKind : uint8_t { System = 0, Mine = 1, Broken = 2 };
+struct AppEntry {
+    uint32_t total_;          // how many there are (0: none; then nothing else is set)
+    uint32_t page_;
+    uint32_t has_more_;
+    uint8_t  kind_;           // AppKind
+    uint8_t  running_;        // 1 = open now
+    uint8_t  pad_[2];
+    char     identifier_[32]; // "" for a broken bundle without one
+    char     name_[48];       // its name, or (broken) its folder's
+    char     version_[16];
+    uint64_t data_bytes_;     // ~/.local/share/freebsdx/<id>/ (shared/app_data.h)
+    uint64_t cache_bytes_;    // ~/.cache/freebsdx/<id>/
+    uint64_t settings_bytes_; // its app-settings
+    char     problem_[96];    // Broken: why it can't be used, said plainly
+    char     folder_[24];     // the bundle's folder name (Uninstall's folder_ for a broken one)
+}; // 256 bytes
+static_assert(sizeof(AppEntry) == 256);
+
+// Reset's answer (and a done Uninstall's, to ListAll's callers).
+struct AppDone {
+    int32_t result_;          // 0, or -errno (-ENOENT: no such app)
+    uint8_t pad_[252];
+};
+static_assert(sizeof(AppDone) == 256);
 
 // Broadcast payload for InstallProgress (sent repeatedly during install/uninstall).
 struct AppInstallProgress {

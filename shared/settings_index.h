@@ -102,6 +102,7 @@ inline constexpr Setting kSettings[] = {
     {"hotkeys super keys", "Keyboard Shortcuts", "com.freebsdx.settings", "shortcuts"},
     {"clock zone utc city", "Time Zone", "com.freebsdx.settings", "timezone"},
     {"24 hour am pm clock format", "12 or 24-Hour Clock", "com.freebsdx.settings", "hour12"},
+    {"installed uninstall remove reset data storage size broken", "Installed Apps", "com.freebsdx.settings", "installed"},
     {"open with browser editor viewer", "Default Apps", "com.freebsdx.settings", "defaults"},
     {"login autostart start boot", "Startup Apps", "com.freebsdx.settings", "startup"},
     {"forget window places", "Reset App Settings", "com.freebsdx.settings", "reset"},

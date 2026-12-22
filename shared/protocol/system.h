@@ -1254,7 +1254,7 @@ struct TimezoneSetRequest {
 static_assert(sizeof(TimezoneSetRequest) == 256);
 
 // ── Language / Locale ──────────────────────────────────────────────────────
-// The language the desktop's words are in: kept in ~/.freebsdx-locale, given to
+// The language the desktop's words are in: kept in the desktop folder's locale, given to
 // the shell (and through it to the apps it opens) as FBX_LOCALE, and broadcast
 // when Settings changes it. LANG is left alone (Terminal and its programs).
 // Only these can be set:

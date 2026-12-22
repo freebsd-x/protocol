@@ -12,6 +12,7 @@
 // $XDG_CACHE_HOME are honoured, as for apps installed by the person: app_discovery.)
 #pragma once
 
+#include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -20,6 +21,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fbx::shared::appdata {
 
@@ -90,21 +92,86 @@ inline std::string dirOf(std::string_view id, bool cache) {
     return (cache ? cacheRoot() : dataRoot()) + "/" + std::string(fits(id) ? id : "unknown");
 }
 
-// Each old one that's there and whose new place isn't, renamed into it (`only`: just
-// that app's). Then the old ~/.freebsdx/ goes, if that left it empty.
-inline void moveOld(std::string_view only = {}) {
+// A name beside `to` that isn't taken: "notes.bak", "notes.bak2"…; empty if none is.
+inline std::string spare(const std::string& to, const char* tag) {
+    for (int i = 1; i < 100; ++i) {
+        const std::string p = to + "." + tag + (i > 1 ? std::to_string(i) : "");
+        struct stat st{};
+        if (::lstat(p.c_str(), &st) != 0) return p;
+    }
+    return {};
+}
+// Whether two files hold the same bytes.
+inline bool sameFile(const std::string& a, const std::string& b) {
+    FILE* fa = std::fopen(a.c_str(), "rb");
+    FILE* fb = fa ? std::fopen(b.c_str(), "rb") : nullptr;
+    bool same = fa && fb;
+    char x[8192], y[8192];
+    while (same) {
+        const size_t n = std::fread(x, 1, sizeof x, fa), m = std::fread(y, 1, sizeof y, fb);
+        if (n != m || std::char_traits<char>::compare(x, y, n) != 0) same = false;
+        else if (n == 0) break;
+    }
+    if (fa) std::fclose(fa);
+    if (fb) std::fclose(fb);
+    return same;
+}
+
+// An old one put where it goes now. Where both are there (a program from before the
+// move, still writing the old place, or a copy put back), nothing is lost: the same
+// bytes, the old one goes; the old one newer, it's used and the one it replaces is
+// kept as "<name>.bak"; the old one older, it's kept beside as "<name>.left". Folders,
+// file by file. What was done where both were there is said in `told`.
+inline void settle(const std::string& from, const std::string& to, std::vector<std::string>& told, int depth = 0) {
+    struct stat f{}, t{};
+    if (::lstat(from.c_str(), &f) != 0) return;
+    if (::lstat(to.c_str(), &t) != 0) {
+        makeAll(to.substr(0, to.rfind('/')));
+        (void)std::rename(from.c_str(), to.c_str());
+        return;
+    }
+    if (S_ISDIR(f.st_mode) && S_ISDIR(t.st_mode)) {
+        if (depth > 8) return;
+        std::vector<std::string> names;
+        if (DIR* d = ::opendir(from.c_str())) {
+            while (const dirent* e = ::readdir(d))
+                if (std::string_view n = e->d_name; n != "." && n != "..") names.emplace_back(n);
+            ::closedir(d);
+        }
+        for (const auto& n : names) settle(from + "/" + n, to + "/" + n, told, depth + 1);
+        (void)::rmdir(from.c_str());                           // (only if empty)
+        return;
+    }
+    if (S_ISREG(f.st_mode) && S_ISREG(t.st_mode) && sameFile(from, to)) {
+        (void)::unlink(from.c_str());
+        return;
+    }
+    const bool newer = f.st_mtim.tv_sec != t.st_mtim.tv_sec ? f.st_mtim.tv_sec > t.st_mtim.tv_sec
+                                                           : f.st_mtim.tv_nsec > t.st_mtim.tv_nsec;
+    if (newer) {
+        const std::string bak = spare(to, "bak");
+        if (bak.empty() || std::rename(to.c_str(), bak.c_str()) != 0) return;
+        if (std::rename(from.c_str(), to.c_str()) != 0) { (void)std::rename(bak.c_str(), to.c_str()); return; }
+        told.push_back(to + ": the newer copy was still in " + from + "; it's used now, the one it replaced is " + bak);
+    } else {
+        const std::string left = spare(to, "left");
+        if (left.empty() || std::rename(from.c_str(), left.c_str()) != 0) return;
+        told.push_back(to + ": an older copy was still in " + from + "; it's kept as " + left);
+    }
+}
+
+// Each old one that's there put where it goes now (`only`: just that app's), with
+// settle(). Then the old ~/.freebsdx/ goes, if that left it empty. Returns what was
+// done where both were there (for the log).
+inline std::vector<std::string> moveOld(std::string_view only = {}) {
     const std::string h = home();
+    std::vector<std::string> told;
     for (const Move& m : kMoves) {
         if (!only.empty() && m.id != only) continue;
-        const std::string from = h + "/" + std::string(m.old);
-        struct stat st{};
-        if (::lstat(from.c_str(), &st) != 0) continue;
-        const std::string dir = dirOf(m.id, m.cache), to = dir + "/" + std::string(m.name);
-        if (::lstat(to.c_str(), &st) == 0) continue;           // (both: the new one is used)
-        makeAll(dir);
-        (void)std::rename(from.c_str(), to.c_str());
+        settle(h + "/" + std::string(m.old), dirOf(m.id, m.cache) + "/" + std::string(m.name), told);
     }
     (void)::rmdir((h + "/.freebsdx").c_str());                 // (only if empty)
+    return told;
 }
 
 // An app's own folder, made if it isn't there; and a file or folder in it.

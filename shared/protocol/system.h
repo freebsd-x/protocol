@@ -1254,8 +1254,14 @@ struct TimezoneSetRequest {
 static_assert(sizeof(TimezoneSetRequest) == 256);
 
 // ── Language / Locale ──────────────────────────────────────────────────────
-// Compositor writes /etc/profile.d/locale.sh and re-exports LANG/LC_ALL
-// so newly launched apps pick up the change without a restart.
+// The language the desktop's words are in: kept in ~/.freebsdx-locale, given to
+// the shell (and through it to the apps it opens) as FBX_LOCALE, and broadcast
+// when Settings changes it. LANG is left alone (Terminal and its programs).
+// Only these can be set:
+inline constexpr const char* kDesktopLocales[] = {"en_US.UTF-8", "ko_KR.UTF-8"};
+// The shell, told of another language, ends with this status and is started
+// again at once (its words are made once, as it starts); the apps stay open.
+inline constexpr int kShellExitForLanguage = 75;
 
 enum class LocaleOpcode : uint32_t {
     GetLocale     = 0x01, // → LocaleState

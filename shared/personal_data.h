@@ -177,7 +177,9 @@ struct Event {
     int day = 0;                           // the (first) day
     int start = 9 * 60, end = 10 * 60;     // minutes into it; end < start: the next day
     bool all_day = false;
-    int reminder = 0;                      // minutes before; 0 = none
+    int reminder = 0;                      // minutes before; 0 = none (unless remind_at_start)
+    bool remind_at_start = false;          // a reminder as it starts (reminder is then 0)
+    bool by_assistant = false;             // the Assistant added it (only the compositor says)
     std::string title, place, notes;
 
     Repeat repeat = Repeat::Never;
@@ -199,6 +201,8 @@ inline Fields fieldsOf(const Event& e) {
     if (!e.uid.empty()) add("uid", e.uid);
     if (e.all_day) add("all-day", "1");
     if (e.reminder) add("reminder", std::to_string(e.reminder));
+    if (e.remind_at_start) add("remind-at-start", "1");
+    if (e.by_assistant) add("by-assistant", "1");
     if (!e.place.empty()) add("place", e.place);
     if (!e.notes.empty()) add("notes", e.notes);
     if (e.repeat != Repeat::Never) {
@@ -214,6 +218,9 @@ inline Fields fieldsOf(const Event& e) {
     f.insert(f.end(), e.other.begin(), e.other.end());
     return f;
 }
+// It gives a notice: some minutes before it starts, or as it does.
+inline bool reminds(const Event& e) { return e.reminder > 0 || e.remind_at_start; }
+
 // (An event with day == kNoDay isn't one.)
 inline Event eventFrom(const Fields& fields) {
     Event e;
@@ -227,6 +234,8 @@ inline Event eventFrom(const Fields& fields) {
         else if (k == "end") e.end = num(0, 1439, 0);
         else if (k == "all-day") e.all_day = v == "1";
         else if (k == "reminder") e.reminder = num(0, kMostReminder, 0);
+        else if (k == "remind-at-start") e.remind_at_start = v == "1";
+        else if (k == "by-assistant") e.by_assistant = v == "1";
         else if (k == "title") e.title = cut(v, kMostTitle);
         else if (k == "place") e.place = cut(v, kMostPlace);
         else if (k == "notes") e.notes = cut(v, kMostDescription);

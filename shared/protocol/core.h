@@ -224,6 +224,10 @@ enum class InputEventType : uint32_t {
     SnapLayoutsToggle = 50,     // Super+Z: the focused window's snap layouts (#38)
     WidgetsToggle = 51,         // Super+W: the widgets board (#40; consumed by xshell)
     AssistantListen = 52,       // Super+H: the Assistant, listening (consumed by xshell)
+    // The shell's menu over the whole screen (consumed by xshell): value_a_ 0 =
+    // Ctrl+Alt+Del (Lock, Switch user, Sign out, Task Manager); 1 = Ctrl+Alt+Esc
+    // the first time (force quit the desktop? A second press within 5 s does).
+    SecureMenu = 53,
 
     // Input method → the focused field: what's before the caret, and where is it on
     // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.

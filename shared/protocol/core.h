@@ -15,7 +15,7 @@ inline constexpr int kSessionRestartExitCode = 75;
 // com.freebsdx.Session: ending the desktop session (Stop, Restart: only xsession
 // may ask). SignOut: the shell's Sign Out; the person's own desktop ends and
 // xsessiond brings the sign-in screen back (without xsessiond's: the compositor's).
-enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2, SignOut = 3 };
+enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2, SignOut = 3, SwitchUser = 4 };
 
 enum class CommandType : uint32_t {
     DrawRect = 0,

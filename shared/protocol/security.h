@@ -118,8 +118,9 @@ struct LoginUsersPage {
     uint32_t valid_;          // 1 if user entry below is valid
     char     username_[64];   // Unix login name
     char     display_name_[64]; // GECOS full name (falls back to username)
-    uint8_t  pad_[116];
-}; // 256 bytes (4+4+4+64+64+116)
+    uint8_t  signed_in_;      // 1: their desktop is open, behind (switching user)
+    uint8_t  pad_[115];
+}; // 256 bytes (4+4+4+64+64+1+115)
 static_assert(sizeof(LoginUsersPage) == 256);
 
 struct LoginAuthRequest {
@@ -134,7 +135,8 @@ struct LoginAuthResult {
     char     username_[64];  // echoed back on success
     uint32_t locked_out_;    // 1 = rejected by brute-force throttle (not a bad password)
     uint32_t retry_after_s_; // seconds to wait before retrying (when locked_out_ or backing off)
-    uint8_t  pad_[180];
+    uint32_t too_many_;      // 1 = the password was right, but as many are signed in as may be
+    uint8_t  pad_[176];
 }; // 256 bytes — locked_out_/retry_after_s_ carved from pad (layout-compatible)
 static_assert(sizeof(LoginAuthResult) == 256);
 

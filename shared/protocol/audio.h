@@ -77,13 +77,26 @@ struct AudioDevice {            // 64 bytes
 };
 static_assert(sizeof(AudioDevice) == 64);
 
+// What a device is, for its icon: the kind of thing a person would point at.
+enum class AudioDeviceKind : uint32_t {
+    Unknown    = 0,
+    Speakers   = 1,   // built-in speakers (an output that switches to a jack's headphones too)
+    Headphones = 2,   // a headphone jack
+    LineOut    = 3,   // a line-out jack (rear), or a USB device by its own name
+    Hdmi       = 4,   // HDMI or DisplayPort: the display's speakers
+    Digital    = 5,   // S/PDIF (optical or coaxial)
+    Bluetooth  = 6,   // Bluetooth headphones / a headset
+    Microphone = 7,   // a built-in (or test) microphone
+};
+
 // Paged device response — one device per page.
-struct AudioDevicePage {        // 80 bytes ≤ 256
+struct AudioDevicePage {        // 84 bytes ≤ 256
     uint32_t   page_;
     uint32_t   total_;
     uint32_t   has_more_;
     uint32_t   valid_;
     AudioDevice device_;
+    uint32_t   kind_;           // AudioDeviceKind (0 from an older desktop)
 };
 static_assert(sizeof(AudioDevicePage) <= 256);
 

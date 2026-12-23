@@ -79,6 +79,7 @@ enum class BluetoothOpcode : uint32_t {
     Forget        = 0x09,  // BluetoothDeviceRequest (non-sandboxed)
     DeviceFound   = 0x0A,  // broadcast: BluetoothDevice discovered during scan
     DeviceChanged = 0x0B,  // broadcast: connection/pair state changed
+    StateChanged  = 0x0C,  // broadcast: BluetoothState (adapter power, a scan begun or over)
 };
 
 // Compact 6-byte BD_ADDR stored as 6 chars (MSB first, e.g. "00:11:22:33:44:55")

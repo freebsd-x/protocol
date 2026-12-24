@@ -860,7 +860,8 @@ enum class FetchOpcode : uint32_t {
     TabOpen          = 0x05,
     // Show tab FetchRequest.flags_ of this one's group in its place. Reply Ok.
     TabShow          = 0x06,
-    // This one's group: reply Ok + fd "<own index>\n" then a title a line.
+    // This one's group: reply Ok + fd "<own index> <id> <id>...\n" (each tab's id, its own
+    // while it's open) then a title a line. Unavailable for one that's being closed.
     TabList          = 0x07,
     // Tab (flags_ >> 16) of this one's group moved to (flags_ & 0xffff). Reply Ok.
     TabMove          = 0x08,
@@ -882,9 +883,11 @@ enum class FetchOpcode : uint32_t {
     // tab's state attached (as Handoff's), sent as each page is shown; the open tabs' are
     // kept in the Browser's data folder, browser/session. Reply Ok.
     TabState         = 0x0D,
-    // This tab is being closed (Ctrl+W, its ✕): its state goes on the closed tabs (25 at
-    // most), to be opened again. Reply Ok.
-    TabClosed        = 0x0E,
+    // Close the tab of this one's group with the id FetchRequest.flags_: its state goes on
+    // the closed tabs (25 at most) to be opened again, the next is shown in its place if it
+    // was in front, and its process ends (SurfaceClosed; made to if it doesn't). Reply Ok;
+    // BadRequest if there's no such tab, or it's the only one (that's closing the window).
+    TabClose         = 0x0E,
     // The tab closed last, taken off that list: reply Ok + fd, its state; Unavailable if none.
     TabReopen        = 0x0F,
     // A Browser started on its own (no address): the tabs open when it last ended, if no

@@ -291,7 +291,15 @@ enum class RenderMessageStatus : uint32_t {
     BarSpans = 16,
     // Server→client: the window is hidden (width_ 0: another tab of its group is in
     // front of it) or shown again (width_ 1). A hidden one needn't draw.
-    Visibility = 17
+    Visibility = 17,
+    // Client→server: a tab the client draws in its own title bar (kDrawsBar): a message a
+    // tab, from left to right, sent when any has changed. width_ is the tab's id (TabList's;
+    // 0 with none to tell of), stride_ how many came before this one, buffer_index_ 1 on the
+    // last, when they take effect. The tab is from damage_x_ to damage_y_, its close sign
+    // from damage_width_ to damage_height_ (equal: none), logical pixels from the left.
+    // The compositor takes the clicks that close one (the sign, the middle button on the
+    // tab) and closes it itself: a page that hangs can't keep its tab open.
+    BarTab = 18
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock
@@ -385,6 +393,7 @@ constexpr uint32_t kAsksToClose = 0x41534B31; // "ASK1"
 constexpr uint32_t kDrawsBar = 0x42415231; // "BAR1"
 constexpr int32_t  kBarMin = 28, kBarMax = 64;
 constexpr uint32_t kMaxBarSpans = 64;
+constexpr uint32_t kMaxBarTabs = 64;
 
 // --- System Services Bus (XBus) Protocol ---
 

@@ -80,6 +80,7 @@ enum class BluetoothOpcode : uint32_t {
     DeviceFound   = 0x0A,  // broadcast: BluetoothDevice discovered during scan
     DeviceChanged = 0x0B,  // broadcast: connection/pair state changed
     StateChanged  = 0x0C,  // broadcast: BluetoothState (adapter power, a scan begun or over)
+    PairingDone   = 0x0D,  // broadcast: BluetoothPairingDone (a Pair or Connect is over)
 };
 
 // Compact 6-byte BD_ADDR stored as 6 chars (MSB first, e.g. "00:11:22:33:44:55")
@@ -125,6 +126,15 @@ struct BluetoothDeviceRequest {
     uint8_t       pad_[238];
 };
 static_assert(sizeof(BluetoothDeviceRequest) <= 256);
+
+// How a Pair or Connect ended: 0 done, else a negative errno (-EHOSTDOWN: not in
+// reach; -ETIMEDOUT, -ECONNREFUSED, -EACCES: it wouldn't pair).
+struct BluetoothPairingDone {
+    BluetoothAddr addr_;
+    int32_t       result_;
+    uint8_t       pad_[232];
+};
+static_assert(sizeof(BluetoothPairingDone) <= 256);
 
 // ─── VPN (WireGuard) ──────────────────────────────────────────────────────
 // com.freebsdx.VPN — wg(4) kernel module; wg-quick bring-up/tear-down.

@@ -11,9 +11,10 @@ enum class NetworkOpcode : uint32_t {
     GetStatus      = 0x01,  // → NetworkStatus (any app)
     Scan           = 0x02,  // WifiScanRequest → WifiScanPage (any app)
     Connect        = 0x03,  // WifiConnectRequest (non-sandboxed)
-    Disconnect     = 0x04,  // fire-and-forget (non-sandboxed)
+    Disconnect     = 0x04,  // fire-and-forget (non-sandboxed): leaves the network, Wi-Fi stays on
     NetworkChanged = 0x05,  // broadcast: connection state changed
-    Reconnect      = 0x06,  // fire-and-forget: back to the saved network (Wi-Fi on again)
+    Reconnect      = 0x06,  // fire-and-forget: Wi-Fi on again, back to the saved network
+    TurnOff        = 0x07,  // fire-and-forget (non-sandboxed): Wi-Fi off, the adapter too
 };
 
 struct WifiNetwork {

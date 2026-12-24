@@ -105,8 +105,11 @@ static_assert(sizeof(CalendarEvent) == 256);
 // A reminder at the time it starts ("Now: …"), with reminder_min_ 0.
 constexpr uint8_t kCalendarRemindAtStart = 1u << 0;
 // The Assistant added it. Only the compositor sets this (whatever an AddEvent says), and
-// the Assistant may delete only events that have it.
+// the Assistant may move or delete only events that have it.
 constexpr uint8_t kCalendarByAssistant = 1u << 1;
+// It repeats (CalendarEventPage: repeat_ says how). Each of its days is a page of its own,
+// with the same event_id_.
+constexpr uint8_t kCalendarRepeats = 1u << 2;
 
 // Returned by ListEvents (one page per event).
 struct CalendarEventPage {
@@ -123,11 +126,12 @@ struct CalendarEventPage {
     uint8_t  end_minute_;    // 1
     uint16_t reminder_min_;  // 2
     uint8_t  all_day_;       // 1
-    uint8_t  flags_;         // 1  — kCalendarRemindAtStart, kCalendarByAssistant
+    uint8_t  flags_;         // 1  — kCalendarRemindAtStart, kCalendarByAssistant, kCalendarRepeats
     char     title_[60];     // 60
     char     description_[80]; // 80
     char     location_[32];  // 32
-    uint8_t  pad_[56];       // 56 → total 256
+    char     repeat_[48];    // 48 — "Every week on Mon", cut to fit; "" if it doesn't repeat
+    uint8_t  pad_[8];        // 8 → total 256
 };
 static_assert(sizeof(CalendarEventPage) == 256);
 

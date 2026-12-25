@@ -875,6 +875,53 @@ struct PkgUpdatePage {
 };
 static_assert(sizeof(PkgUpdatePage) <= 256);
 
+// ── Installing FreeBSD-X ──────────────────────────────────────────────────────
+// com.freebsdx.Install — the live stick's installer app, and no other program. The answers
+// go one to a message (a name and a value, install_run.h's readAnswers), then Start; the
+// root helper (xinstalld, started by xsessiond) checks them all again and does the work.
+
+enum class InstallOpcode : uint32_t {
+    ListDisks   = 0x01, // uint32_t index → InstallDiskPage (index 0 looks again)
+    Answer      = 0x02, // InstallAnswer (no reply)
+    Start       = 0x03, // (empty) → InstallResult; the answers are forgotten either way
+    GetProgress = 0x04, // (empty) → InstallProgress
+    Cancel      = 0x05, // (empty, no reply)
+};
+
+struct InstallDiskPage {
+    uint32_t can_install_;    // this is the live stick
+    uint32_t count_;
+    uint32_t index_;
+    uint32_t pad_;
+    uint64_t bytes_;
+    char     name_[32];       // "nda0"; the rest is empty past the last one
+    char     why_not_[96];    // why it can't be chosen ("" if it can)
+    char     model_[104];
+};
+static_assert(sizeof(InstallDiskPage) == 256);
+
+struct InstallAnswer {
+    char name_[24];
+    char value_[232];
+};
+static_assert(sizeof(InstallAnswer) == 256);
+
+struct InstallResult {
+    uint32_t ok_;
+    char     why_[252];
+};
+static_assert(sizeof(InstallResult) == 256);
+
+enum class InstallState : uint32_t { Idle = 0, Running, Done, Failed, Cancelled };
+
+struct InstallProgress {
+    uint32_t state_;          // InstallState
+    uint32_t percent_;
+    char     say_[48];        // what it's doing
+    char     error_[200];     // Failed: why
+};
+static_assert(sizeof(InstallProgress) == 256);
+
 // ── ZFS Pool Health ───────────────────────────────────────────────────────────
 // com.freebsdx.ZfsPools — live ZFS pool status via libzfs / zpool(8).
 // Compositor calls zpool_open_all() and reads pool state, capacity, and scrub info.

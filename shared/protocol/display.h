@@ -298,6 +298,9 @@ enum class ScreenshotOpcode : uint32_t {
     Take             = 0x08, // CaptureWhat → ScreenshotTaken follows
     Record           = 0x09, // CaptureWhat → RecordingChanged follows
     CaptureBar       = 0x0A, // to the shell: show the bar; payload: CaptureWhat::Part to start with
+    // The Assistant's look at one window (xserver/assistant_look.h), the Assistant's alone:
+    ForAssistantWhich   = 0x0B, // → AssistantWindow: which it would be (no pixels)
+    ForAssistantCapture = 0x0C, // AssistantWindow (surface_id_, generation_) → AssistantWindow, the PNG beside it
 };
 
 // InputEventType additions for keyboard shortcuts (values 35–36):
@@ -325,6 +328,24 @@ struct ScreenshotResponse {
     char     path_[252]; // absolute path of saved PNG
 };
 static_assert(sizeof(ScreenshotResponse) == 256);
+
+// The window the Assistant may look at: the last one the person had before it, an app's
+// own (never the desktop's, a pop-up or the Assistant's). Which says which and its
+// generation; Capture takes it only if it's still that one (a new title or a new window
+// makes a new generation) and the screen isn't locked, at most 1568 pixels on its longer
+// side, as a PNG in a sealed, read-only memfd beside the reply. Not saved, not copied.
+struct AssistantWindow {
+    // Busy: one is being taken, or one was less than a second ago. TooBig: larger than any
+    // screen (dragged larger, a scaled buffer): not taken.
+    enum Result : uint32_t { Ok = 0, NoWindow = 1, Locked = 2, Refused = 3, Changed = 4, Failed = 5, Busy = 6, TooBig = 7 };
+    uint32_t result_;
+    uint32_t surface_id_;
+    uint32_t generation_;
+    uint32_t width_, height_;   // Capture: the picture's
+    char     app_[64];          // the installed app it's from ("" if none is known)
+    char     title_[172];       // the window's title, as its app set it
+};
+static_assert(sizeof(AssistantWindow) == 256);
 
 struct ScreenshotRecordingState {
     enum State : uint32_t { None = 0, Recording = 1, Finishing = 2 };

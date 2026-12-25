@@ -1,6 +1,7 @@
 // The desktop's font, as the person chose it in Settings > Appearance: the standard, or
-// X Hangul, our own (sdk/xrender/hangul), for Korean text. One word in the desktop folder
-// (app_data.h): "x-hangul", or anything else for the standard. The compositor's font service
+// X Hangul, our own (sdk/xrender/hangul), for Korean text or for Korean and English. One word in
+// the desktop folder (app_data.h): "x-hangul", "x-hangul-all", or anything else for the standard
+// (so a program from before the second reads it as the standard). The compositor's font service
 // writes it (SetDesktopFont); each program reads it once, when it first draws text, so an
 // app opened after a change has it, and the shell and the lock screen after the next sign-in.
 #pragma once
@@ -13,17 +14,21 @@
 
 namespace fbx::shared::desktopfont {
 
-enum class Font : uint32_t { Standard = 0, XHangul = 1 };
+enum class Font : uint32_t { Standard = 0, XHangul = 1, XHangulAll = 2 };   // (Korean; Korean and English)
 
 inline constexpr const char* kName = "desktop-font";
 
 // Where it's kept; nothing made or moved (each app reads it, and only the service writes).
 inline std::string path() { return appdata::dirOf(appdata::kDesktop, false) + "/" + kName; }
 
-inline const char* word(Font f) noexcept { return f == Font::XHangul ? "x-hangul" : "standard"; }
+inline const char* word(Font f) noexcept {
+    return f == Font::XHangul ? "x-hangul" : f == Font::XHangulAll ? "x-hangul-all" : "standard";
+}
 
 // Missing, unreadable or not known: the standard.
-inline Font fromWord(const std::string& w) noexcept { return w == "x-hangul" ? Font::XHangul : Font::Standard; }
+inline Font fromWord(const std::string& w) noexcept {
+    return w == "x-hangul" ? Font::XHangul : w == "x-hangul-all" ? Font::XHangulAll : Font::Standard;
+}
 
 inline Font read(const std::string& at = path()) {
     std::ifstream f(at);
@@ -32,6 +37,6 @@ inline Font read(const std::string& at = path()) {
     return fromWord(w);
 }
 
-inline Font fromWire(uint32_t v) noexcept { return v == 1 ? Font::XHangul : Font::Standard; }
+inline Font fromWire(uint32_t v) noexcept { return v == 1 ? Font::XHangul : v == 2 ? Font::XHangulAll : Font::Standard; }
 
 }  // namespace fbx::shared::desktopfont

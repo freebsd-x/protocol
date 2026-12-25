@@ -157,7 +157,7 @@ static_assert(sizeof(DiskMountRequest) == 256);
 
 struct DiskFormatRequest { // 256 bytes
     char    device_[128];
-    char    fs_type_[32];   // "ufs", "msdos", "exfat"
+    char    fs_type_[32];   // "ufs", "msdos", "xtfs"
     char    label_[64];
     uint8_t _pad[32];
 };

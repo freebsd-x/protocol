@@ -329,6 +329,11 @@ enum class ShellOpcode : uint32_t {
     // own): the on-screen keyboard goes, as a click away from a popup closes it. A press in
     // a window keeps it (it's there to type into one).
     DesktopPressed    = 0x14,
+    // app→compositor: FullscreenRequest — its window, the one in use, holds the pointer: it
+    // isn't shown and stays where it is, and the app's told how it moves (PointerMotion).
+    // Over when the app says so, at Esc, and when another window or the desktop's own is used.
+    PointerHold       = 0x15,
+    PointerHeld       = 0x16,   // compositor→that app: FullscreenRequest, how it is now
 };
 
 struct SnapPanel {

@@ -229,6 +229,10 @@ enum class InputEventType : uint32_t {
     // the first time (force quit the desktop? A second press within 5 s does).
     SecureMenu = 53,
 
+    // Compositor → the app that holds the pointer (ShellOpcode::PointerHold): it moved by
+    // value_a_, value_b_ (there's no MouseMove meanwhile: it isn't anywhere).
+    PointerMotion = 54,
+
     // Input method → the focused field: what's before the caret, and where is it on
     // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.
     ImeQuery = 47,

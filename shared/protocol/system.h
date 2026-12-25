@@ -922,6 +922,48 @@ struct InstallProgress {
 };
 static_assert(sizeof(InstallProgress) == 256);
 
+// ── Recovery ──────────────────────────────────────────────────────────────────
+// com.freebsdx.Recovery — the Recovery app, and no other program; only where the computer
+// started from its recovery partition. Look finds the installed system and who may manage
+// it; Unlock takes the password of one of them; only then does the root helper (xrecoverd,
+// started by xsessiond) do what Start asks. What Look and Unlock found is read row by row.
+
+enum class RecoveryOpcode : uint32_t {
+    Look        = 0x01, // (empty) → InstallResult
+    Unlock      = 0x02, // RecoveryKey → InstallResult
+    Row         = 0x03, // uint32_t index → RecoveryRow
+    Start       = 0x04, // RecoveryAsk → InstallResult
+    GetProgress = 0x05, // (empty) → InstallProgress
+    Cancel      = 0x06, // (empty, no reply)
+};
+
+struct RecoveryKey {
+    char login_[64];
+    char password_[192];
+};
+static_assert(sizeof(RecoveryKey) == 256);
+
+enum class RecoveryRowKind : uint32_t { None = 0, Admin, Person, Env, EnvNow };
+
+struct RecoveryRow {
+    uint32_t count_;
+    uint32_t index_;
+    uint32_t kind_;           // RecoveryRowKind; None past the last one
+    uint32_t pad_;
+    char     name_[136];      // a login name, or a boot environment's
+    char     full_name_[104];
+};
+static_assert(sizeof(RecoveryRow) == 256);
+
+enum class RecoveryWhat : uint32_t { GoBack = 0, Reinstall, Check, Password };
+
+struct RecoveryAsk {
+    uint32_t what_;           // RecoveryWhat
+    char     name_[128];      // GoBack: the boot environment; Password: whose
+    char     hash_[124];      // Password: its hash
+};
+static_assert(sizeof(RecoveryAsk) == 256);
+
 // ── ZFS Pool Health ───────────────────────────────────────────────────────────
 // com.freebsdx.ZfsPools — live ZFS pool status via libzfs / zpool(8).
 // Compositor calls zpool_open_all() and reads pool state, capacity, and scrub info.

@@ -339,8 +339,20 @@ enum class FontManagerOpcode : uint32_t {
     ListFonts    = 0x01, // payload: FontPageRequest → FontListPage (paged, one font per page)
     InstallFont  = 0x02, // payload: FontInstallRequest → FontStatusResponse (async)
     RemoveFont   = 0x03, // payload: FontRemoveRequest  → FontStatusResponse (async)
+    GetDesktopFont = 0x04, // → DesktopFontState: the font the desktop's Korean text is in
+    SetDesktopFont = 0x05, // payload: DesktopFontState → DesktopFontState (Settings only);
+                           // apps opened after it use it (shared/desktop_font.h)
+    DesktopFontChanged = 0xFE, // broadcast: DesktopFontState, after SetDesktopFont
     FontsChanged = 0xFF, // broadcast: font list changed after install/remove
 };
+
+// The desktop's font (Settings > Appearance): 0 the standard, 1 X Hangul, our own, for
+// Korean text (sdk/xrender/hangul).
+struct DesktopFontState { // 256 bytes
+    uint32_t font_;
+    uint8_t  _pad[252];
+};
+static_assert(sizeof(DesktopFontState) == 256);
 
 struct FontInfo { // 240 bytes
     char     family_[48];            // e.g. "DejaVu Sans"

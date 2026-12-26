@@ -153,7 +153,6 @@ inline constexpr Setting kSettings[] = {
     {"vnc password", "Remote Desktop Password", "com.freebsdx.settings", "remotepassword"},
     {"left right balance one ear", "Mono Audio", "com.freebsdx.settings", "mono"},
     {"backlight keys", "Keyboard Light", "com.freebsdx.settings", "keylight"},
-    {"xwayland old apps", "X11 Programs", "com.freebsdx.settings", "x11"},
     {"cache clean free space", "Clear Up by Itself", "com.freebsdx.settings", "clearing"},
     {"pf block ports", "Firewall", "com.freebsdx.settings", "firewall"},
     {"name server resolver 9.9.9.9", "DNS", "com.freebsdx.settings", "dns"},

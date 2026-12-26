@@ -104,6 +104,7 @@ inline constexpr Setting kSettings[] = {
     {"24 hour am pm clock format", "12 or 24-Hour Clock", "com.freebsdx.settings", "hour12"},
     {"installed uninstall remove reset data storage size broken", "Installed Apps", "com.freebsdx.settings", "installed"},
     {"licence license open source copyright legal gpl mit fonts emoji", "Licences", "com.freebsdx.settings", "licences"},
+    {"reset settings afresh default start over restore old undo", "Reset my settings", "com.freebsdx.settings", "resetsettings"},
     {"open with browser editor viewer", "Default Apps", "com.freebsdx.settings", "defaults"},
     {"login autostart start boot", "Startup Apps", "com.freebsdx.settings", "startup"},
     {"forget window places", "Reset App Settings", "com.freebsdx.settings", "reset"},

@@ -677,6 +677,7 @@ enum class AccountsOpcode : uint32_t {
     RemovePerson = 0x07, // AccountRemoveRequest → AccountResult
     Changed      = 0x08, // broadcast
     DiskPassword = 0x09, // AccountPasswordRequest → AccountResult: an encrypted disk's; both empty: is it encrypted (-ENOENT: no)?
+    ResetSettings = 0x0A, // AccountResetRequest → AccountResetState; done as the desktop starts again, right away
 };
 
 struct AccountPerson {      // 120 B
@@ -715,6 +716,21 @@ static_assert(sizeof(AccountPictureRequest) == 256 && sizeof(AccountNameRequest)
 // -EACCES the current password isn't right; -EPERM not an administrator (or not theirs);
 // -EEXIST that name is taken; -EBUSY not oneself; -EINVAL not something it takes;
 // -EFTYPE not a picture; -ENOENT no such one; -ENOTCONN the broker isn't there.
+// The caller's settings as at first, or the ones from before that put back.
+struct AccountResetRequest {
+    char    password_[128];
+    uint8_t what_;          // 0: only asks what there is (no password), 1: reset, 2: put back
+    uint8_t pad_[127];
+};
+struct AccountResetState {
+    int32_t  result_;       // -EACCES: not the password
+    uint32_t pad_;
+    int64_t  last_;         // when the old settings that are kept were set aside; 0: none are
+    int64_t  kept_seconds_; // for so long
+    uint8_t  pad2_[232];
+};
+static_assert(sizeof(AccountResetRequest) == 256 && sizeof(AccountResetState) == 256);
+
 struct AccountResult { int32_t result_; uint8_t pad_[252]; };
 static_assert(sizeof(AccountResult) == 256);
 

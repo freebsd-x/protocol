@@ -111,7 +111,8 @@ struct PartitionInfo { // 240 bytes
     uint64_t size_bytes_;      //   8  → 168
     uint64_t used_bytes_;      //   8  → 176
     uint8_t  is_mounted_;      //   1  → 177
-    uint8_t  _pad[63];         //  63  → 240
+    uint8_t  used_known_;      //   1  → 178  used_bytes_ says something (it's mounted)
+    uint8_t  _pad[62];         //  62  → 240
 };
 static_assert(sizeof(PartitionInfo) == 240);
 

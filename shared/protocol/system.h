@@ -840,6 +840,7 @@ enum class PkgOpcode : uint32_t {
     GetDesktop      = 0x06, // (empty) → DesktopUpdateState
     InstallDesktop  = 0x07, // (empty) → DesktopUpdateState
     DesktopChanged  = 0x08, // broadcast: DesktopUpdateState
+    LookDaily       = 0x09, // (empty) → DesktopUpdateState: CheckNow, if a day has passed since the last
 };
 
 enum class DesktopUpdate : uint32_t {
@@ -971,12 +972,12 @@ struct RecoveryRow {
 };
 static_assert(sizeof(RecoveryRow) == 256);
 
-enum class RecoveryWhat : uint32_t { GoBack = 0, Reinstall, Check, Password };
+enum class RecoveryWhat : uint32_t { GoBack = 0, Reinstall, Check, Password, Copy };   // Copy: somebody's files, to a stick that's open
 
 struct RecoveryAsk {
     uint32_t what_;           // RecoveryWhat
-    char     name_[128];      // GoBack: the boot environment; Password: whose
-    char     hash_[124];      // Password: its hash
+    char     name_[128];      // GoBack: the boot environment; Password, Copy: whose
+    char     hash_[124];      // Password: its hash; Copy: the stick, "da0s1"
 };
 static_assert(sizeof(RecoveryAsk) == 256);
 

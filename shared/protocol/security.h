@@ -676,6 +676,7 @@ enum class AccountsOpcode : uint32_t {
     AddPerson    = 0x06, // AccountAddRequest → AccountResult
     RemovePerson = 0x07, // AccountRemoveRequest → AccountResult
     Changed      = 0x08, // broadcast
+    DiskPassword = 0x09, // AccountPasswordRequest → AccountResult: an encrypted disk's; both empty: is it encrypted (-ENOENT: no)?
 };
 
 struct AccountPerson {      // 120 B

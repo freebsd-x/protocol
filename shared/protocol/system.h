@@ -907,7 +907,7 @@ struct InstallDiskPage {
     uint32_t can_install_;    // this is the live stick
     uint32_t count_;
     uint32_t index_;
-    uint32_t pad_;
+    uint32_t bios_;           // a BIOS started the computer: it can't be installed on yet (can_install_ is 0)
     uint64_t bytes_;
     char     name_[32];       // "nda0"; the rest is empty past the last one
     char     why_not_[96];    // why it can't be chosen ("" if it can)

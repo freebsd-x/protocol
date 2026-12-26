@@ -785,30 +785,6 @@ struct AccessibilityToggleRequest {
 };
 static_assert(sizeof(AccessibilityToggleRequest) <= 256);
 
-// ─── XWayland ─────────────────────────────────────────────────────────────────
-// com.freebsdx.XWayland — Xwayland process lifecycle and DISPLAY advertisement.
-//
-// Flow:
-//   1. xwayland-bridge starts → spawns Xwayland → learns display number via displayfd.
-//   2. Bridge sends XWaylandOpcode::StatusChanged XBus message (to compositor).
-//   3. Compositor stores DISPLAY, re-broadcasts to all clients.
-//   4. xshell / Terminal set DISPLAY= so X11 apps find Xwayland.
-//
-enum class XWaylandOpcode : uint32_t {
-    GetStatus     = 0x01, // any → XWaylandStatus
-    Enable        = 0x02, // (re)start Xwayland if stopped
-    Disable       = 0x03, // stop Xwayland
-    StatusChanged = 0x04, // broadcast: Xwayland started/stopped
-};
-
-struct XWaylandStatus {
-    uint32_t running_;     // 1 = Xwayland is running
-    int32_t  pid_;         // Xwayland process PID (-1 if not running)
-    char     display_[16]; // e.g., ":1" (empty if not running)
-    uint8_t  pad_[232];
-};
-static_assert(sizeof(XWaylandStatus) <= 256);
-
 // ─── System Tray ──────────────────────────────────────────────────────────
 // com.freebsdx.Tray — status icons in the xshell taskbar.
 enum class TrayOpcode : uint32_t {

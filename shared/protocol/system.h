@@ -913,7 +913,8 @@ struct InstallDiskPage {
     uint64_t bytes_;
     char     name_[32];       // "nda0"; the rest is empty past the last one
     char     why_not_[96];    // why it can't be chosen ("" if it can)
-    char     model_[104];
+    char     model_[56];
+    char     serial_[48];     // "" if it has none
 };
 static_assert(sizeof(InstallDiskPage) == 256);
 

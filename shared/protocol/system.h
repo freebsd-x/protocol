@@ -950,6 +950,7 @@ enum class RecoveryOpcode : uint32_t {
     Start       = 0x04, // RecoveryAsk → InstallResult
     GetProgress = 0x05, // (empty) → InstallProgress
     Cancel      = 0x06, // (empty, no reply)
+    OpenDisk    = 0x07, // RecoveryKey, its login empty → InstallResult: an encrypted disk's password; then Look again
 };
 
 struct RecoveryKey {
@@ -958,7 +959,7 @@ struct RecoveryKey {
 };
 static_assert(sizeof(RecoveryKey) == 256);
 
-enum class RecoveryRowKind : uint32_t { None = 0, Admin, Person, Env, EnvNow };
+enum class RecoveryRowKind : uint32_t { None = 0, Admin, Person, Env, EnvNow, Locked };   // Locked: the disk is encrypted, and not open
 
 struct RecoveryRow {
     uint32_t count_;

@@ -886,7 +886,20 @@ enum class InstallOpcode : uint32_t {
     Start       = 0x03, // (empty) → InstallResult; the answers are forgotten either way
     GetProgress = 0x04, // (empty) → InstallProgress
     Cancel      = 0x05, // (empty, no reply)
+    Log         = 0x06, // InstallLogAsk → InstallLogLine: the last lines of what was done
 };
+
+struct InstallLogAsk {
+    uint32_t index_;          // 0 reads them again; the rest are of the same reading
+    uint32_t last_;           // how many of the last ones are wanted (200 at most)
+};
+
+struct InstallLogLine {
+    uint32_t count_;
+    uint32_t index_;
+    char     text_[248];      // one line, cut at its end if it's longer
+};
+static_assert(sizeof(InstallLogLine) == 256);
 
 struct InstallDiskPage {
     uint32_t can_install_;    // this is the live stick

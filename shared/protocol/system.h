@@ -960,7 +960,7 @@ struct RecoveryKey {
 };
 static_assert(sizeof(RecoveryKey) == 256);
 
-enum class RecoveryRowKind : uint32_t { None = 0, Admin, Person, Env, EnvNow, Locked };   // Locked: the disk is encrypted, and not open
+enum class RecoveryRowKind : uint32_t { None = 0, Admin, Person, Env, EnvNow, Locked, Fresh };   // Locked: the disk is encrypted, and not open; Fresh: Reset can be done
 
 struct RecoveryRow {
     uint32_t count_;
@@ -972,7 +972,7 @@ struct RecoveryRow {
 };
 static_assert(sizeof(RecoveryRow) == 256);
 
-enum class RecoveryWhat : uint32_t { GoBack = 0, Reinstall, Check, Password, Copy };   // Copy: somebody's files, to a stick that's open
+enum class RecoveryWhat : uint32_t { GoBack = 0, Reinstall, Check, Password, Copy, Reset };   // Copy: somebody's files, to a stick that's open; Reset: the system as it was installed, people and their files kept
 
 struct RecoveryAsk {
     uint32_t what_;           // RecoveryWhat

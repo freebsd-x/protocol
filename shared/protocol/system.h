@@ -347,10 +347,12 @@ enum class FontManagerOpcode : uint32_t {
 };
 
 // The desktop's font (Settings > Appearance): 0 the standard, 1 X Hangul, our own, for
-// Korean text, 2 X Hangul for Korean and English (sdk/xrender/hangul).
+// Korean text, 2 X Hangul for Korean and English (sdk/xrender/hangul); and X Hangul's style:
+// 0 plain, 1 Round, 2 Serif.
 struct DesktopFontState { // 256 bytes
     uint32_t font_;
-    uint8_t  _pad[252];
+    uint32_t style_;
+    uint8_t  _pad[248];
 };
 static_assert(sizeof(DesktopFontState) == 256);
 

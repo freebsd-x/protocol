@@ -13,9 +13,19 @@ namespace fbx::shared {
 inline constexpr int kSessionRestartExitCode = 75;
 
 // com.freebsdx.Session: ending the desktop session (Stop, Restart: only xsession
-// may ask). SignOut: the shell's Sign Out; the person's own desktop ends and
+// may ask). AskToClose: the shell, before SignOut, a restart or switching off: the apps
+// that want to be asked are, as by their close button; it goes on once none is left. SignOut: the shell's Sign Out; the person's own desktop ends and
 // xsessiond brings the sign-in screen back (without xsessiond's: the compositor's).
-enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2, SignOut = 3, SwitchUser = 4, Info = 5 };
+enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2, SignOut = 3, SwitchUser = 4, Info = 5, AskToClose = 6 };
+struct DesktopCloseRequest {
+    uint32_t begin_;       // 1: ask them; 0: only who's still there
+};
+struct DesktopCloseReply {
+    uint32_t left_;        // windows still open that were asked (one that hangs isn't waited for)
+    uint32_t window_;      // the first of them
+    uint32_t locked_;      // 1: the screen is locked: nobody can answer
+    char     title_[64];   // that window's title
+};
 // DesktopSessionOpcode::Info's answer, in the reply's payload.
 struct DesktopSessionInfo {
     uint32_t can_switch_;   // 1: this desktop can switch user (xsessiond's, several on a seat)

@@ -27,8 +27,9 @@ struct DesktopCloseReply {
     uint32_t window_;      // the first of them
     uint32_t locked_;      // 1: the screen is locked: nobody can answer
     char     title_[64];   // that window's title, or the program's name
-    enum What : uint32_t { Window = 0, Program = 1, FilesJob = 2 };
-    uint32_t what_;        // what's waited for: a window; one that runs in a Terminal; files being copied
+    enum What : uint32_t { Window = 0, Program = 1, FilesJob = 2, FilesQuestion = 3 };
+    uint32_t what_;        // what's waited for: a window; one that runs in a Terminal; files being copied;
+                           // the answer to a copy's question (window_: where that is)
 };
 struct DesktopLeave {
     uint32_t off_;         // 1: switched off; 0: restarted

@@ -14,9 +14,11 @@ inline constexpr int kSessionRestartExitCode = 75;
 
 // com.freebsdx.Session: ending the desktop session (Stop, Restart: only xsession
 // may ask). AskToClose: the shell, before SignOut, a restart or switching off: the apps
-// that want to be asked are, as by their close button; it goes on once none is left. SignOut: the shell's Sign Out; the person's own desktop ends and
+// that want to be asked are, as by their close button; it goes on once none is left, nor a program running in a Terminal, nor a copy
+// under way. Leave: Settings' Restart and Shut Down (DesktopLeave) are the shell's to do so.
+// SignOut: the shell's Sign Out; the person's own desktop ends and
 // xsessiond brings the sign-in screen back (without xsessiond's: the compositor's).
-enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2, SignOut = 3, SwitchUser = 4, Info = 5, AskToClose = 6 };
+enum class DesktopSessionOpcode : uint32_t { Stop = 1, Restart = 2, SignOut = 3, SwitchUser = 4, Info = 5, AskToClose = 6, Leave = 7 };
 struct DesktopCloseRequest {
     uint32_t begin_;       // 1: ask them; 0: only who's still there
 };
@@ -24,7 +26,13 @@ struct DesktopCloseReply {
     uint32_t left_;        // windows still open that were asked (one that hangs isn't waited for)
     uint32_t window_;      // the first of them
     uint32_t locked_;      // 1: the screen is locked: nobody can answer
-    char     title_[64];   // that window's title
+    char     title_[64];   // that window's title, or the program's name
+    enum What : uint32_t { Window = 0, Program = 1, FilesJob = 2 };
+    uint32_t what_;        // what's waited for: a window; one that runs in a Terminal; files being copied
+};
+struct DesktopLeave {
+    uint32_t off_;         // 1: switched off; 0: restarted
+    uint32_t taken_;       // in the reply: 1: the shell has it. 0: there's no shell, do it yourself
 };
 // DesktopSessionOpcode::Info's answer, in the reply's payload.
 struct DesktopSessionInfo {

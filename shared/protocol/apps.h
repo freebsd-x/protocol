@@ -463,7 +463,7 @@ enum class TerminalOpcode : uint32_t {
     SessionChanged = 0x0A,  // service broadcast: session list changed
     SessionReady   = 0x0B,  // service→app response to Create/Attach
     OpenUrl        = 0x0C,  // app→service: a web address clicked in the terminal, opened
-                            // with fbx-open; in the payload (NUL-ended), or in a shared-
+                            // with xopen; in the payload (NUL-ended), or in a shared-
                             // memory file sent with it when longer
 };
 

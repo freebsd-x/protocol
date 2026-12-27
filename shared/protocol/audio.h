@@ -171,6 +171,7 @@ static_assert(sizeof(AudioRingHeader) == 64);
 //
 // Client → compositor:
 //   ReportState  — active player pushes its current state (compositor stores + broadcasts)
+//   GetState     — answered with that state (nothing is broadcast)
 //   Play/Pause/Stop/Next/Previous/Seek/SetVolume — relayed as broadcasts to all clients
 // Compositor → all clients (broadcasts):
 //   StateChanged — current playback state (sent after ReportState or command)
@@ -185,6 +186,8 @@ enum class MediaPlayerOpcode : uint32_t {
     Seek        = 0x06,
     SetVolume   = 0x07,
     ReportState = 0x08, // app → compositor: update stored state + broadcast
+    GetState    = 0x09, // → MediaPlayerState: what the last player to report said, and
+                        //   player_open_: whether that player is still there
     MediaKey    = 0xFE, // broadcast: XF86 media key (key_ = 0/1/2/3)
     StateChanged= 0xFF, // broadcast: playback state changed
 };
@@ -200,7 +203,8 @@ struct MediaPlayerState { // 256 bytes
     uint8_t  shuffle_;         //   1
     uint8_t  repeat_;          //   1
     uint8_t  _pad1;            //   1  → 196
-    uint8_t  _pad[60];         //  60  → 256
+    uint8_t  player_open_;     //   1  (GetState's answer only: a player is open)
+    uint8_t  _pad[59];         //  59  → 256
 };
 static_assert(sizeof(MediaPlayerState) == 256);
 

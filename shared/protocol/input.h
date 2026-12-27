@@ -130,66 +130,6 @@ struct TouchpadRequest {
 };
 static_assert(sizeof(TouchpadRequest) <= 256);
 
-// ── Cursor Size ───────────────────────────────────────────────────────────────
-// com.freebsdx.CursorSize — system cursor scale preset.
-// Compositor updates the Wayland cursor theme size and broadcasts to all clients.
-// size_: 0=Small (24px), 1=Medium (32px), 2=Large (48px)
-//
-// Flow:
-//   1. xshell calls GetSize on connect → CursorSizeState.
-//   2. User picks preset → SetSize → compositor reloads cursor theme, broadcasts SizeChanged.
-
-enum class CursorSizeOpcode : uint32_t {
-    GetSize      = 0x01, // → CursorSizeState
-    SetSize      = 0x02, // CursorSizeRequest →
-    SizeChanged  = 0x03, // broadcast → CursorSizeState
-};
-
-struct CursorSizeState {
-    uint32_t size_; // 0=Small, 1=Medium, 2=Large
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(CursorSizeState) == 256);
-
-struct CursorSizeRequest {
-    uint32_t size_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(CursorSizeRequest) <= 256);
-
-// ── Stylus Input ──────────────────────────────────────────────────────────────
-// com.freebsdx.Stylus — pen/stylus input configuration.
-// Compositor reads stylus presence via libinput; palm rejection and pressure
-// curve are written to the libinput quirks file and applied immediately.
-//
-// Flow:
-//   1. xshell calls GetState on connect → StylusState.
-//   2. User toggles palm rejection or picks pressure curve → SetPalmReject /
-//      SetPressure → compositor updates libinput config, broadcasts StateChanged.
-//   3. Compositor broadcasts StateChanged when stylus is connected/disconnected.
-
-enum class StylusOpcode : uint32_t {
-    GetState      = 0x01, // → StylusState
-    SetPalmReject = 0x02, // StylusRequest →
-    SetPressure   = 0x03, // StylusRequest →
-    StateChanged  = 0x04, // broadcast → StylusState
-};
-
-struct StylusState {
-    uint32_t connected_;      // 1 = stylus detected (BT/USB/active digitiser)
-    uint32_t palm_rejection_; // 1 = palm rejection enabled
-    uint32_t pressure_curve_; // 0=Soft, 1=Normal, 2=Firm
-    uint8_t  pad_[244];       // 4+4+4+244 = 256
-};
-static_assert(sizeof(StylusState) == 256);
-
-struct StylusRequest {
-    uint32_t palm_rejection_;
-    uint32_t pressure_curve_;
-    uint8_t  pad_[248];
-};
-static_assert(sizeof(StylusRequest) <= 256);
-
 // ── Input Methods ─────────────────────────────────────────────────────────────
 // com.freebsdx.InputMethod — IME / input method selector.
 // Compositor delegates to the active input framework (fcitx5, ibus) via D-Bus.

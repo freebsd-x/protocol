@@ -6,7 +6,7 @@
 #include <vector>
 
 // XDG autostart entries (~/.config/autostart/*.desktop). The compositor's
-// com.freebsdx.StartupItems service lists and toggles them; xshell launches
+// com.freebsdx.LoginItems service adds and removes them; xshell launches
 // the enabled ones once per session. Only the [Desktop Entry] group is read or
 // rewritten. Dependency-free; no I/O.
 namespace fbx::shared::autostart {

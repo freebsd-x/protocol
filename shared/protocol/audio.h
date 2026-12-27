@@ -250,76 +250,6 @@ struct MicMuteRequest {
 };
 static_assert(sizeof(MicMuteRequest) <= 256);
 
-// ── Audio Routing ──────────────────────────────────────────────────────────
-// Flow:
-//   1. Shell calls ListRoutes (paged) on connect → AudioRoutePage per page.
-//   2. User clicks ▶ to cycle output device → SetRoute → compositor reroutes
-//      PipeWire/PulseAudio sink-input to the next available device.
-//   3. RoutesChanged broadcast (no payload) when apps start/stop or device
-//      plugged/unplugged — shell re-polls.
-
-enum class AudioRoutingOpcode : uint32_t {
-    ListRoutes    = 0x01, // uint32_t page → AudioRoutePage
-    SetRoute      = 0x02, // AudioRouteSetRequest →
-    RoutesChanged = 0x03, // broadcast (no payload — shell re-polls)
-};
-
-struct AudioRouteEntry {
-    char     app_id_[32];     // PipeWire/PulseAudio sink-input id
-    char     app_name_[24];   // display name
-    char     device_name_[32];// current output device label
-    uint32_t device_idx_;     // current device index (0-based)
-    uint32_t device_count_;   // total available output devices
-    // 32+24+32+4+4 = 96 bytes
-};
-static_assert(sizeof(AudioRouteEntry) == 96);
-
-struct AudioRoutePage {
-    uint32_t        page_;
-    uint32_t        total_;
-    uint32_t        count_;
-    uint32_t        has_more_;
-    AudioRouteEntry entries_[2]; // 16 + 2×96 = 208 ≤ 256
-};
-static_assert(sizeof(AudioRoutePage) <= 256);
-
-struct AudioRouteSetRequest {
-    char     app_id_[32];   // target sink-input id
-    uint32_t device_idx_;   // new device index (compositor wraps via modulo)
-    uint8_t  pad_[220];     // 32+4+220 = 256
-};
-static_assert(sizeof(AudioRouteSetRequest) == 256);
-
-// ── Bluetooth Audio ────────────────────────────────────────────────────────
-// com.freebsdx.BtAudio — paired BT audio device list and connection control.
-
-enum class BtAudioOpcode : uint32_t {
-    ListDevices   = 0x01, // uint32_t page → BtAudioPage
-    Connect       = 0x02, // BtAudioRequest → ack
-    Disconnect    = 0x03, // BtAudioRequest → ack
-    DeviceChanged = 0x04, // broadcast (no payload — shell re-fetches)
-};
-
-struct BtAudioPage {
-    uint32_t page_;
-    uint32_t total_;
-    uint32_t has_more_;
-    uint32_t valid_;
-    char     address_[18];     // "AA:BB:CC:DD:EE:FF\0"
-    char     name_[46];        // product name
-    uint32_t connected_;       // 1 = currently connected
-    uint32_t battery_pct_;     // 0–100, 255 = unknown
-    uint32_t codec_;           // 0=SBC, 1=AAC, 2=aptX, 3=aptX-HD, 4=LDAC
-    uint8_t  pad_[164];        // 16+18+46+12+164 = 256
-};
-static_assert(sizeof(BtAudioPage) == 256);
-
-struct BtAudioRequest {
-    char     address_[18];
-    uint8_t  pad_[238];
-};
-static_assert(sizeof(BtAudioRequest) == 256);
-
 // ── Audio EQ ──────────────────────────────────────────────────────────────
 // com.freebsdx.AudioEq — 5-band parametric EQ with preset support.
 
@@ -336,23 +266,6 @@ struct AudioEqConfig {
     uint8_t  pad_[250];  // 5+1+250 = 256
 };
 static_assert(sizeof(AudioEqConfig) == 256);
-
-// ── Spatial Audio ─────────────────────────────────────────────────────────
-// com.freebsdx.SpatialAudio — head-tracked / surround upmix config.
-
-enum class SpatialAudioOpcode : uint32_t {
-    GetConfig     = 0x01, // no payload → SpatialAudioConfig
-    SetConfig     = 0x02, // SpatialAudioConfig → ack
-    ConfigChanged = 0x03, // broadcast: SpatialAudioConfig
-};
-
-struct SpatialAudioConfig {
-    uint32_t enabled_;      // 1 = spatial audio on
-    uint32_t mode_;         // 0=Stereo, 1=Surround, 2=Adaptive
-    char     device_[64];   // current output device name (display only)
-    uint8_t  pad_[184];     // 4+4+64+184 = 256
-};
-static_assert(sizeof(SpatialAudioConfig) == 256);
 
 // ── System Sounds ───────────────────────────────────────────────────────────
 // com.freebsdx.SystemSounds — UI/notification sound-effect volume & mute.
@@ -376,32 +289,6 @@ struct SystemSoundsRequest {
     uint8_t  pad_[248]; // 4+4+248 = 256
 };
 static_assert(sizeof(SystemSoundsRequest) == 256);
-
-// ── Live Captions ────────────────────────────────────────────────────────────
-// com.freebsdx.LiveCaptions — system-wide auto-generated captions overlay
-// for audio played through any app.
-
-enum class LiveCaptionsOpcode : uint32_t {
-    GetState     = 0x01, // → LiveCaptionsState
-    SetState     = 0x02, // LiveCaptionsRequest → ack + broadcast
-    StateChanged = 0x03, // broadcast: LiveCaptionsState
-};
-
-struct LiveCaptionsState {
-    uint32_t enabled_;   // 1 = captions overlay on
-    uint32_t position_;  // 0=Bottom, 1=Top
-    uint32_t font_size_; // 0=S, 1=M, 2=L
-    uint8_t  pad_[244];  // 4+4+4+244 = 256
-};
-static_assert(sizeof(LiveCaptionsState) == 256);
-
-struct LiveCaptionsRequest {
-    uint32_t enabled_;
-    uint32_t position_;
-    uint32_t font_size_;
-    uint8_t  pad_[244]; // 4+4+4+244 = 256
-};
-static_assert(sizeof(LiveCaptionsRequest) == 256);
 
 // ── Notification Sounds ─────────────────────────────────────────────────────
 // com.freebsdx.NotifSound — per-app notification sound assignment.

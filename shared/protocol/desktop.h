@@ -995,80 +995,6 @@ struct ReduceMotionRequest {
 };
 static_assert(sizeof(ReduceMotionRequest) <= 256);
 
-// ── Text Size ─────────────────────────────────────────────────────────────────
-// com.freebsdx.TextSize — system-wide font scale preset.
-// Compositor propagates the scale factor to all running apps via FontScaleChanged.
-// 0=Small(90%), 1=Normal(100%), 2=Large(115%).
-//
-// Flow:
-//   1. xshell calls GetSize on connect → TextSizeState.
-//   2. User picks preset → SetSize → compositor broadcasts SizeChanged.
-
-enum class TextSizeOpcode : uint32_t {
-    GetSize      = 0x01, // → TextSizeState
-    SetSize      = 0x02, // TextSizeRequest →
-    SizeChanged  = 0x03, // broadcast → TextSizeState
-};
-
-struct TextSizeState {
-    uint32_t size_; // 0=Small, 1=Normal, 2=Large
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(TextSizeState) == 256);
-
-struct TextSizeRequest {
-    uint32_t size_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(TextSizeRequest) <= 256);
-
-// ── Accessibility Features ─────────────────────────────────────────────────
-// Flow:
-//   1. Shell calls GetState on connect → A11yState.
-//   2. User toggles Reader/Contrast/Magnify → SetFeature → compositor wires
-//      AT-SPI2 (screen reader), GLSL contrast shader, or xdg-desktop-portal
-//      magnifier depending on feature index.
-//   3. StateChanged broadcast keeps all clients in sync.
-
-enum class A11yOpcode : uint32_t {
-    GetState     = 0x01, // → A11yState
-    SetFeature   = 0x02, // A11ySetRequest →
-    StateChanged = 0x03, // broadcast → A11yState
-};
-
-struct A11yState {
-    uint32_t reader_;   // 1 = screen reader active
-    uint32_t contrast_; // 1 = high contrast mode active
-    uint32_t magnify_;  // 1 = screen magnifier active
-    uint8_t  pad_[244]; // 4+4+4+244 = 256
-};
-static_assert(sizeof(A11yState) == 256);
-
-struct A11ySetRequest {
-    uint32_t feature_;  // 0=reader, 1=contrast, 2=magnify
-    uint32_t enabled_;  // 1=on, 0=off
-    uint8_t  pad_[248]; // 4+4+248 = 256
-};
-static_assert(sizeof(A11ySetRequest) == 256);
-
-// ── Dock Layout ────────────────────────────────────────────────────────────
-// Compositor repositions/resizes the shell panel; auto-hide is handled by the
-// compositor input layer (hides after 2 s of no cursor near the dock edge).
-
-enum class DockOpcode : uint32_t {
-    GetSettings     = 0x01, // → DockSettings
-    SetSettings     = 0x02, // DockSettings →
-    SettingsChanged = 0x03, // broadcast → DockSettings
-};
-
-struct DockSettings {
-    uint32_t position_;  // 0=Bottom, 1=Left, 2=Right
-    uint32_t autohide_;  // 1=auto-hide enabled
-    uint32_t icon_size_; // icon px: 32 / 48 / 64
-    uint8_t  pad_[244];  // 4+4+4+244 = 256
-};
-static_assert(sizeof(DockSettings) == 256);
-
 // ── Accessibility ──────────────────────────────────────────────────────────
 // com.freebsdx.Accessibility — system-wide a11y feature toggles.
 
@@ -1200,30 +1126,6 @@ struct AppTimeLimitAppRequest {
     uint8_t  pad_[188];        // 64+4+188 = 256
 };
 static_assert(sizeof(AppTimeLimitAppRequest) == 256);
-
-// ── Stage Manager ────────────────────────────────────────────────────────────
-// com.freebsdx.StageManager — group windows into a focused stage with a strip of
-// recent apps. Toggle + recent-strip size, mirrors the TrueTone state pattern.
-
-enum class StageManagerOpcode : uint32_t {
-    GetState     = 0x01, // → StageManagerState
-    SetState     = 0x02, // StageManagerRequest → ack + broadcast
-    StateChanged = 0x03, // broadcast: StageManagerState
-};
-
-struct StageManagerState {
-    uint32_t enabled_;      // 1 = stage manager active
-    uint32_t recent_count_; // 1-6, how many recent apps to keep in the strip
-    uint8_t  pad_[248];     // 4+4+248 = 256
-};
-static_assert(sizeof(StageManagerState) == 256);
-
-struct StageManagerRequest {
-    uint32_t enabled_;
-    uint32_t recent_count_;
-    uint8_t  pad_[248]; // 4+4+248 = 256
-};
-static_assert(sizeof(StageManagerRequest) == 256);
 
 // ── Default Apps ─────────────────────────────────────────────────────────────
 // com.freebsdx.DefaultApps — the handler app for each file-type category.

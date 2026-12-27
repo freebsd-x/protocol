@@ -265,35 +265,6 @@ static_assert(sizeof(CrashDeleteRequest) <= 256);
 //   1. xshell calls ListUpdates(page=0) on connect to populate the panel.
 // Information only: they're upgraded with pkg(8).
 
-enum class PackageOpcode : uint32_t {
-    ListUpdates    = 0x01, // page in payload[0..3] → PackagePage
-    // 0x02, 0x03: update all and hold, which never did anything.
-    UpdateStarted  = 0x04, // broadcast: no payload
-    UpdateFinished = 0x05, // broadcast: no payload (re-poll ListUpdates)
-};
-
-struct PackageUpdate {
-    uint64_t total_bytes_;   // download size in bytes   (offset  0)
-    uint32_t pkg_id_;        // opaque handle for Hold   (offset  8)
-    uint32_t size_kb_;       // installed size delta (KB) (offset 12)
-    char     name_[32];      // package name             (offset 16)
-    char     old_ver_[16];   // currently installed      (offset 48)
-    char     new_ver_[16];   // available version        (offset 64)
-    uint8_t  pad_[16];       //                          (offset 80)
-};                           // total = 96 bytes
-static_assert(sizeof(PackageUpdate) == 96);
-
-struct PackagePage {
-    uint32_t      page_;
-    uint32_t      total_;
-    uint32_t      count_;    // 0–2 entries
-    uint32_t      has_more_;
-    PackageUpdate entries_[2]; // 2 × 96 = 192 bytes
-};
-static_assert(sizeof(PackagePage) <= 256);
-
-
-
 // ─── System Services (com.freebsdx.Services) ─────────────────────────────────
 // Exposes rc(8)-managed daemon status for key system services.
 // Start/Stop map to service(8) start/stop under the hood.
@@ -619,55 +590,6 @@ struct HeadlessInfo {
 };
 static_assert(sizeof(HeadlessInfo) == 256);
 
-// ── Startup Items ─────────────────────────────────────────────────────────────
-// com.freebsdx.StartupItems — manage login-time autostart entries.
-// Reads ~/.config/autostart/*.desktop and the compositor's own registry.
-//
-// Flow:
-//   1. xshell calls ListItems on connect and on ItemsChanged broadcast.
-//   2. SetEnabled rewrites the Hidden= field in the .desktop entry.
-//   3. RemoveItem deletes the .desktop file (builtin_ entries are immune).
-//   4. ItemsChanged is broadcast after any mutation or external file change.
-
-enum class StartupOpcode : uint32_t {
-    ListItems    = 0x01, // page (uint32) in payload → StartupPage
-    SetEnabled   = 0x02, // StartupToggleRequest → ack + broadcast
-    RemoveItem   = 0x03, // StartupRemoveRequest → ack + broadcast
-    ItemsChanged = 0x04, // broadcast: no payload (re-poll ListItems)
-};
-
-struct StartupEntry {           // 64 B — no uint64_t, no alignment hazard
-    char     name_[32];         // display name (null-terminated)
-    char     exec_[16];         // short executable name (null-terminated)
-    uint32_t item_id_;          // opaque compositor-assigned id
-    uint32_t enabled_;          // 1 = will launch at login
-    uint32_t builtin_;          // 1 = system entry (remove not allowed)
-    uint8_t  pad_[4];           // 32+16+4+4+4+4 = 64
-};
-static_assert(sizeof(StartupEntry) == 64);
-
-struct StartupPage {
-    uint32_t      page_;
-    uint32_t      total_;
-    uint32_t      count_;       // 0–3
-    uint32_t      has_more_;
-    StartupEntry  entries_[3];  // 3 × 64 = 192 bytes
-};                              // 16 + 192 = 208 ≤ 256
-static_assert(sizeof(StartupPage) <= 256);
-
-struct StartupToggleRequest {
-    uint32_t item_id_;
-    uint32_t enabled_;
-    uint8_t  pad_[248];
-};
-static_assert(sizeof(StartupToggleRequest) <= 256);
-
-struct StartupRemoveRequest {
-    uint32_t item_id_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(StartupRemoveRequest) <= 256);
-
 // ── Mounted Volumes ───────────────────────────────────────────────────────────
 // com.freebsdx.MountedVolumes — df(1)-style snapshot of all mounted file
 // systems with capacity and usage data.
@@ -745,81 +667,6 @@ struct EnvUnsetRequest {
     uint8_t pad_[192];   // 64+192 = 256
 };
 static_assert(sizeof(EnvUnsetRequest) == 256);
-
-// ── USB Devices ───────────────────────────────────────────────────────────────
-// com.freebsdx.UsbDevices — live snapshot of connected USB devices.
-// Compositor reads usbconfig(8) / libusb on FreeBSD, /sys/bus/usb on Linux.
-// No management operations — read-only enumeration.
-//
-// Flow:
-//   1. xshell calls ListDevices on connect and every 5 s.
-//   2. Rescan requests an immediate re-enumeration before the next page fetch.
-//   3. No broadcast — client polls on its own schedule.
-
-enum class UsbDevOpcode : uint32_t {
-    ListDevices = 0x01, // page (uint32) in payload → UsbDevPage
-    Rescan      = 0x02, // no payload → ack (triggers fresh enumeration)
-};
-
-struct UsbDevEntry {       // 64 B — no uint64_t
-    char     name_[32];    // device product name (null-terminated)
-    char     class_[8];    // class string: "HID", "MSC", "CDC", "HUB", "AUD", …
-    uint32_t vid_;         // USB Vendor ID  (e.g. 0x05AC = Apple)
-    uint32_t pid_;         // USB Product ID
-    uint32_t port_;        // bus/port number (informational)
-    uint8_t  pad_[12];     // 32+8+4+4+4+12 = 64
-};
-static_assert(sizeof(UsbDevEntry) == 64);
-
-struct UsbDevPage {
-    uint32_t   page_;
-    uint32_t   total_;
-    uint32_t   count_;      // 0–3
-    uint32_t   has_more_;
-    UsbDevEntry entries_[3]; // 16 + 3×64 = 208 ≤ 256
-};
-static_assert(sizeof(UsbDevPage) <= 256);
-
-// ── Printer Queue ─────────────────────────────────────────────────────────────
-// com.freebsdx.PrintQueue — live CUPS print job list.
-// Compositor queries the CUPS IPP API for pending/active jobs.
-//
-// Flow:
-//   1. xshell polls ListJobs every 5 s (paged, same pattern as processes).
-//   2. User cancels a job → CancelJob → compositor calls cupsCancelJob2().
-//   3. Compositor broadcasts QueueChanged when any job state changes.
-
-enum class PrintOpcode : uint32_t {
-    ListJobs     = 0x01, // uint32_t page → PrintJobPage
-    CancelJob    = 0x02, // PrintCancelRequest →
-    QueueChanged = 0x03, // broadcast (no payload — shell re-polls)
-};
-
-struct PrintJobEntry {
-    char     printer_[32];  // printer display name
-    char     document_[24]; // document / file name
-    uint32_t job_id_;       // CUPS job id
-    uint32_t pages_;        // total pages (0 = unknown)
-    uint32_t status_;       // 0=pending, 1=held, 2=processing, 3=stopped
-    uint32_t reserved_;
-    // 32+24+4×4 = 72 bytes
-};
-static_assert(sizeof(PrintJobEntry) == 72);
-
-struct PrintJobPage {
-    uint32_t      page_;
-    uint32_t      total_;
-    uint32_t      count_;
-    uint32_t      has_more_;
-    PrintJobEntry entries_[2]; // 16 + 2×72 = 160 ≤ 256
-};
-static_assert(sizeof(PrintJobPage) <= 256);
-
-struct PrintCancelRequest {
-    uint32_t job_id_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(PrintCancelRequest) <= 256);
 
 // ── Package Updates ───────────────────────────────────────────────────────────
 // com.freebsdx.PkgUpdates — pending pkg(8) upgrades.
@@ -984,50 +831,6 @@ struct RecoveryAsk {
 };
 static_assert(sizeof(RecoveryAsk) == 256);
 
-// ── ZFS Pool Health ───────────────────────────────────────────────────────────
-// com.freebsdx.ZfsPools — live ZFS pool status via libzfs / zpool(8).
-// Compositor calls zpool_open_all() and reads pool state, capacity, and scrub info.
-// StartScrub triggers `zpool scrub <name>`.
-//
-// Flow:
-//   1. xshell polls ListPools every 30 s (paged).
-//   2. User clicks Scrub → StartScrub → compositor runs zpool scrub.
-//   3. Compositor broadcasts PoolsChanged when pool state changes (import/export/scrub done).
-//
-// ZfsPoolEntry: uint64_t fields first to satisfy 8-byte alignment.
-
-enum class ZfsOpcode : uint32_t {
-    ListPools    = 0x01, // uint32_t page → ZfsPoolPage
-    StartScrub   = 0x02, // ZfsScrubRequest →
-    PoolsChanged = 0x03, // broadcast (no payload — shell re-polls)
-};
-
-struct ZfsPoolEntry {
-    uint64_t used_bytes_;   // bytes used
-    uint64_t total_bytes_;  // total pool capacity in bytes
-    char     name_[32];     // pool name
-    char     health_[12];   // "ONLINE", "DEGRADED", "FAULTED", "UNAVAIL"
-    uint32_t scrub_pct_;    // scrub progress 0-100 (valid when scrubbing_==1)
-    uint32_t scrubbing_;    // 1 = scrub in progress
-    uint8_t  pad_[4];       // 8+8+32+12+4+4+4 = 72 bytes
-};
-static_assert(sizeof(ZfsPoolEntry) == 72);
-
-struct ZfsPoolPage {
-    uint32_t     page_;
-    uint32_t     total_;
-    uint32_t     count_;
-    uint32_t     has_more_;
-    ZfsPoolEntry entries_[3]; // 16 + 3×72 = 232 ≤ 256
-};
-static_assert(sizeof(ZfsPoolPage) <= 256);
-
-struct ZfsScrubRequest {
-    char    name_[64]; // pool name to scrub
-    uint8_t pad_[192];
-};
-static_assert(sizeof(ZfsScrubRequest) == 256);
-
 // ── Active Jails ──────────────────────────────────────────────────────────────
 // com.freebsdx.Jails — FreeBSD jail list via jls(8) / libjail.
 // Compositor calls jail_getv() to enumerate running jails.
@@ -1108,63 +911,6 @@ struct KmodUnloadRequest {
 };
 static_assert(sizeof(KmodUnloadRequest) == 256);
 
-// ── Update Channel ────────────────────────────────────────────────────────────
-// com.freebsdx.UpdateChannel — system update ring selector.
-// 0=Stable, 1=Beta. Compositor reads/writes /etc/freebsdx-update.conf.
-// pending_count_ and pending_ver_ are populated by the update daemon on each
-// channel change or scheduled check.
-//
-// Flow:
-//   1. xshell calls GetChannel on connect → UpdateChannelState.
-//   2. User picks Stable/Beta → SetChannel → compositor writes config, broadcasts
-//      ChannelChanged (which also carries the new pending count).
-
-enum class UpdateChannelOpcode : uint32_t {
-    GetChannel     = 0x01, // → UpdateChannelState
-    SetChannel     = 0x02, // UpdateChannelRequest →
-    ChannelChanged = 0x03, // broadcast → UpdateChannelState
-};
-
-struct UpdateChannelState {
-    uint32_t channel_;        // 0=Stable, 1=Beta
-    uint32_t pending_count_;  // updates pending on current channel
-    char     pending_ver_[32]; // newest pending version string, or ""
-    char     channel_name_[16]; // "Stable" or "Beta"
-    uint8_t  pad_[200];       // 4+4+32+16+200 = 256
-};
-static_assert(sizeof(UpdateChannelState) == 256);
-
-struct UpdateChannelRequest {
-    uint32_t channel_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(UpdateChannelRequest) <= 256);
-
-// ── License & Support ─────────────────────────────────────────────────────────
-// com.freebsdx.License — commercial license and support info.
-// Compositor reads from /etc/freebsdx-license.conf (written by the installer).
-// The compositor masks the full license key before sending — only last 4 chars
-// are shown (XXXX-XXXX-XXXX-<last4>).
-//
-// Flow:
-//   1. xshell calls GetInfo once on connect → LicenseState (no polling).
-//   2. No mutation opcodes — changes go through the Settings app.
-
-enum class LicenseOpcode : uint32_t {
-    GetInfo = 0x01, // → LicenseState
-};
-
-struct LicenseState {
-    char     license_key_[32]; // masked, e.g. "••••-••••-••••-A3F7"
-    char     support_id_[16];  // short ID for support portal, e.g. "FBX-00123"
-    char     tier_[16];        // "Standard", "Pro", "Enterprise"
-    char     expiry_[12];      // ISO date "2027-12-31", or "Never"
-    uint32_t seats_total_;     // licensed seat count (0 = unlimited)
-    uint32_t seats_used_;      // currently activated seats
-    uint8_t  pad_[172];        // 32+16+16+12+4+4+172 = 256
-};
-static_assert(sizeof(LicenseState) == 256);
-
 // ── NTP / Time Sync ───────────────────────────────────────────────────────────
 // com.freebsdx.NTP — network time synchronisation via ntpd(8) / chronyd(8).
 // Compositor reads ntpq state via UNIX socket; toggling enabled_ starts/stops
@@ -1239,107 +985,6 @@ struct BeActionRequest {
 };
 static_assert(sizeof(BeActionRequest) == 256);
 
-// ── Virtual Machine Manager ────────────────────────────────────────────────
-// Flow:
-//   1. Shell calls ListVMs (paged) on connect → VmPage per page.
-//   2. User clicks Start/Stop → StartVM/StopVM → compositor delegates to
-//      bhyvectl / VBoxManage via an rc-script helper.
-//   3. VMChanged broadcast (no payload) fires on state transition; shell
-//      re-polls to refresh state badges.
-
-enum class VmOpcode : uint32_t {
-    ListVMs   = 0x01, // uint32_t page → VmPage
-    StartVM   = 0x02, // VmActionRequest →
-    StopVM    = 0x03, // VmActionRequest →
-    VMChanged = 0x04, // broadcast
-};
-
-struct VmEntry {
-    char     name_[40];  // VM display name
-    char     type_[8];   // "bhyve" or "vbox"
-    uint32_t state_;     // 0=stopped, 1=running, 2=paused, 3=error
-    uint32_t cpus_;      // vCPU count
-    uint32_t ram_mb_;    // RAM in MB
-    uint8_t  pad_[12];   // 40+8+4+4+4+12 = 72
-};
-static_assert(sizeof(VmEntry) == 72);
-
-struct VmPage {
-    uint32_t page_;
-    uint32_t total_;
-    uint32_t count_;
-    uint32_t has_more_;
-    VmEntry  entries_[3]; // 16 + 3×72 = 232 ≤ 256
-};
-static_assert(sizeof(VmPage) <= 256);
-
-struct VmActionRequest {
-    char    name_[64]; // VM name to start or stop
-    uint8_t pad_[192]; // 64+192 = 256
-};
-static_assert(sizeof(VmActionRequest) == 256);
-
-// ── Container Manager ──────────────────────────────────────────────────────
-// Flow:
-//   1. Shell calls ListContainers (paged) on connect → ContainerPage per page.
-//   2. User clicks Start/Stop → StartContainer/StopContainer → compositor
-//      delegates to `podman start` / `podman stop` (rootless via user daemon).
-//   3. ContainersChanged broadcast (no payload) fires on state change; shell
-//      re-polls.
-
-enum class ContainerOpcode : uint32_t {
-    ListContainers    = 0x01, // uint32_t page → ContainerPage
-    StartContainer    = 0x02, // ContainerActionRequest →
-    StopContainer     = 0x03, // ContainerActionRequest →
-    ContainersChanged = 0x04, // broadcast
-};
-
-struct ContainerEntry {
-    char     id_[12];    // short container ID (first 12 chars)
-    char     name_[24];  // container name
-    char     image_[24]; // image name, truncated
-    uint32_t state_;     // 0=stopped, 1=running, 2=paused, 3=error
-    // 12+24+24+4 = 64 bytes
-};
-static_assert(sizeof(ContainerEntry) == 64);
-
-struct ContainerPage {
-    uint32_t       page_;
-    uint32_t       total_;
-    uint32_t       count_;
-    uint32_t       has_more_;
-    ContainerEntry entries_[3]; // 16 + 3×64 = 208 ≤ 256
-};
-static_assert(sizeof(ContainerPage) <= 256);
-
-struct ContainerActionRequest {
-    char    id_[16];   // container ID
-    char    name_[24]; // container name (fallback)
-    uint8_t pad_[216]; // 16+24+216 = 256
-};
-static_assert(sizeof(ContainerActionRequest) == 256);
-
-// ── System Information ─────────────────────────────────────────────────────
-// One-shot fetch on shell connect — no broadcast, no polling.
-// Compositor reads from sysctl, DMI tables, and /etc/os-release.
-
-enum class SysInfoOpcode : uint32_t {
-    GetInfo = 0x01, // → SysInfoState
-};
-
-struct SysInfoState {
-    char     hostname_[32];   // system hostname
-    char     os_version_[32]; // "FreeBSD 14.2-RELEASE-p3"
-    char     cpu_model_[48];  // "AMD Ryzen 9 7950X"
-    char     gpu_model_[40];  // "AMD Radeon RX 7900 XTX" (may be "N/A")
-    uint32_t ram_total_mb_;   // total installed RAM in MB
-    uint32_t cpu_cores_;      // physical CPU core count
-    uint32_t uptime_secs_;    // seconds since boot
-    char     serial_[20];     // DMI chassis serial or "N/A"
-    uint8_t  pad_[72];        // 32+32+48+40+4+4+4+20+72 = 256
-};
-static_assert(sizeof(SysInfoState) == 256);
-
 // ── Time Zone ──────────────────────────────────────────────────────────────
 // Flow:
 //   1. Shell calls GetTZ on connect → TimezoneState.
@@ -1404,39 +1049,6 @@ struct LocaleSetRequest {
     uint8_t pad_[192];      // 256
 };
 static_assert(sizeof(LocaleSetRequest) == 256);
-
-// ── Disk Usage ─────────────────────────────────────────────────────────────
-// Compositor walks the filesystem with fts(3) in a worker thread.  The shell
-// issues a Scan request and displays stale GetResults until ScanComplete fires.
-
-enum class DiskUsageOpcode : uint32_t {
-    Scan         = 0x01, // DiskUsageScanRequest → (async; ScanComplete when done)
-    GetResults   = 0x02, // uint32_t page → DiskUsagePage (sorted by size desc)
-    ScanComplete = 0x03, // broadcast (no payload)
-};
-
-struct DiskUsageEntry {
-    char     path_[48];      // directory path (absolute, NUL-terminated)
-    uint64_t size_bytes_;    // total size including subdirectories
-    uint32_t pct_of_total_;  // percentage of scan root size (0-100)
-    uint8_t  pad_[4];        // 48+8+4+4 = 64
-};
-static_assert(sizeof(DiskUsageEntry) == 64);
-
-struct DiskUsagePage {
-    uint32_t       page_;
-    uint32_t       total_;
-    uint32_t       count_;
-    uint32_t       has_more_;
-    DiskUsageEntry entries_[3]; // 16 + 3×64 = 208 ≤ 256
-};
-static_assert(sizeof(DiskUsagePage) <= 256);
-
-struct DiskUsageScanRequest {
-    char    path_[64];  // root path to scan (e.g. "/", "/home/user")
-    uint8_t pad_[192];  // 64+192 = 256
-};
-static_assert(sizeof(DiskUsageScanRequest) == 256);
 
 // ── System Log ─────────────────────────────────────────────────────────────
 // com.freebsdx.SysLog — tail recent kernel and service log entries.

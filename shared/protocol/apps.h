@@ -7,35 +7,6 @@
 
 namespace fbx::shared {
 
-// ─── Bookmarks ────────────────────────────────────────────────────────────────
-// com.freebsdx.Bookmarks — persistent bookmark store in the Browser's data folder (shared/app_data.h).
-//
-enum class BookmarkOpcode : uint32_t {
-    Add          = 0x01, // BookmarkRequest → ack
-    Remove       = 0x02, // BookmarkRequest (url_ used as key) → ack
-    List         = 0x03, // page index in payload[0..3] → one BookmarkPage
-    BookmarkPage = 0x04, // compositor → client: one page of results
-    Clear        = 0x05, // remove all bookmarks → ack
-};
-
-struct BookmarkPage {
-    uint32_t page_;
-    uint32_t total_;
-    uint32_t valid_;
-    uint32_t has_more_;   // 1 if more pages exist after this one
-    char     title_[60];
-    char     url_[124];
-    uint8_t  pad_[56];
-};
-static_assert(sizeof(BookmarkPage) == 256);
-
-struct BookmarkRequest {
-    char     title_[60];
-    char     url_[192];
-    uint8_t  pad_[4];
-};
-static_assert(sizeof(BookmarkRequest) == 256);
-
 // ─── Calendar ─────────────────────────────────────────────────────────────────
 // com.freebsdx.Calendar — the user's events, in the Calendar's data folder.
 //

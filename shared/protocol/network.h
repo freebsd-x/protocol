@@ -204,43 +204,6 @@ struct RemoteDesktopPasswordRequest {
 };
 static_assert(sizeof(RemoteDesktopPasswordRequest) <= 256);
 
-// ─── Wi-Fi Hotspot ────────────────────────────────────────────────────────────
-// com.freebsdx.Hotspot — hostapd(8) managed access-point on the wireless NIC.
-//
-// Flow:
-//   1. xshell calls GetStatus on connect.
-//   2. SetEnabled starts/stops hostapd; Configure writes hostapd.conf and
-//      restarts the daemon.
-//   3. StatusChanged fires when a client associates/deassociates or the AP
-//      starts/stops.
-enum class HotspotOpcode : uint32_t {
-    GetStatus     = 0x01, // → HotspotStatus
-    SetEnabled    = 0x02, // HotspotEnableRequest → ack + broadcast (non-sandboxed)
-    Configure     = 0x03, // HotspotConfig → ack (non-sandboxed)
-    StatusChanged = 0x04, // broadcast: HotspotStatus
-};
-
-struct HotspotStatus {
-    uint32_t enabled_;        // 1 = AP active
-    uint32_t client_count_;   // associated client count
-    char     ssid_[32];       // current SSID
-    uint8_t  pad_[216];
-};
-static_assert(sizeof(HotspotStatus) == 256);
-
-struct HotspotEnableRequest {
-    uint32_t enabled_;        // 1 = start AP, 0 = stop
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(HotspotEnableRequest) <= 256);
-
-struct HotspotConfig {
-    char    ssid_[32];        // desired SSID (NUL-terminated)
-    char    passphrase_[64];  // WPA2 passphrase (empty = open network)
-    uint8_t pad_[160];
-};
-static_assert(sizeof(HotspotConfig) == 256);
-
 // ─── Downloads (com.freebsdx.Downloads) ──────────────────────────────────────
 // Tracks file downloads initiated by any sandboxed app that requested the
 // Downloads capability.  Exposes paged listing, open-folder, and clear.
@@ -347,44 +310,6 @@ struct AdBlockEnableRequest {
 };
 static_assert(sizeof(AdBlockEnableRequest) <= 256);
 
-// ─── Netstat ──────────────────────────────────────────────────────────────────
-// com.freebsdx.Netstat — established socket enumeration via sockstat(1).
-//
-// Flow:
-//   1. xshell polls ListConnections every 5 s via the main loop tick.
-//   2. NetstatService runs sockstat -c and parses established TCP/UDP rows.
-//   3. KillConnection sends RST via setsockopt SO_LINGER + close on the fd
-//      identified by conn_id_, or kills the owning PID as fallback.
-enum class NetstatOpcode : uint32_t {
-    ListConnections = 0x01, // → paged NetstatPage
-    KillConnection  = 0x02, // NetstatKillRequest → ack (non-sandboxed)
-};
-
-struct NetstatConnection {
-    char     app_[24];      // process name or "(unknown)"
-    char     remote_[40];   // "addr:port"  e.g. "93.184.216.34:443"
-    char     proto_[8];     // "tcp" / "udp"
-    char     state_[16];    // "ESTABLISHED" / "CLOSE_WAIT" / "TIME_WAIT" …
-    uint32_t pid_;          // owning PID
-    uint32_t conn_id_;      // opaque id for KillConnection
-};
-static_assert(sizeof(NetstatConnection) == 96);
-
-struct NetstatPage {
-    uint32_t          page_;
-    uint32_t          total_;
-    uint32_t          count_;      // 0–2 connections in this page
-    uint32_t          has_more_;
-    NetstatConnection conns_[2];   // 2 × 96 = 192 bytes
-};
-static_assert(sizeof(NetstatPage) <= 256);
-
-struct NetstatKillRequest {
-    uint32_t conn_id_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(NetstatKillRequest) <= 256);
-
 // ─── Airplane Mode ────────────────────────────────────────────────────────────
 // com.freebsdx.AirplaneMode — master wireless kill-switch (Wi-Fi + Bluetooth).
 //
@@ -446,37 +371,6 @@ struct ConnPage {
 };                          // 16 + 192 = 208 ≤ 256
 static_assert(sizeof(ConnPage) <= 256);
 
-// ── Hotspot ───────────────────────────────────────────────────────────────────
-// com.freebsdx.Hotspot — WiFi software access point via hostapd(8).
-// Compositor manages hostapd config and tracks connected DHCP leases.
-// passphrase_hint_: masked form, e.g. "••••••••" (never the real key).
-//
-// Flow:
-//   1. xshell calls GetState on connect → HotspotState.
-//   2. User toggles → SetEnabled → compositor starts/stops hostapd, broadcasts StateChanged.
-//   3. Compositor broadcasts StateChanged when client count changes.
-
-enum class HotspotToggleOpcode : uint32_t {
-    GetState     = 0x01, // → HotspotState
-    SetEnabled   = 0x02, // HotspotRequest →
-    StateChanged = 0x03, // broadcast → HotspotState
-};
-
-struct HotspotState {
-    uint32_t enabled_;           // 1 = hotspot active
-    uint32_t client_count_;      // number of connected clients
-    char     ssid_[32];          // hotspot SSID
-    char     passphrase_hint_[16]; // masked passphrase hint
-    uint8_t  pad_[200];          // 4+4+32+16+200 = 256
-};
-static_assert(sizeof(HotspotState) == 256);
-
-struct HotspotRequest {
-    uint32_t enabled_;
-    uint8_t  pad_[252];
-};
-static_assert(sizeof(HotspotRequest) <= 256);
-
 // ── DNS Configuration ──────────────────────────────────────────────────────
 // Flow:
 //   1. Shell calls GetConfig on connect → DnsConfig.
@@ -504,45 +398,6 @@ struct DnsSetRequest {
     uint8_t  pad_[232];      // 4+20+232 = 256
 };
 static_assert(sizeof(DnsSetRequest) == 256);
-
-// ── Network Shares ─────────────────────────────────────────────────────────
-// Flow:
-//   1. Shell calls ListShares (paged) on connect → NetworkSharePage per page.
-//   2. User clicks Mount/Unmount → MountShare/UnmountShare → compositor runs
-//      mount_smbfs / umount (via rc script helper, no root prompt needed).
-//   3. SharesChanged broadcast fires when mount state transitions — shell
-//      re-polls to refresh status badges.
-
-enum class NetworkShareOpcode : uint32_t {
-    ListShares    = 0x01, // uint32_t page → NetworkSharePage
-    MountShare    = 0x02, // ShareActionRequest →
-    UnmountShare  = 0x03, // ShareActionRequest →
-    SharesChanged = 0x04, // broadcast
-};
-
-struct NetworkShareEntry {
-    char     name_[32];  // display name, e.g. "NAS Media"
-    char     path_[48];  // UNC or NFS path, e.g. "//nas/media"
-    char     type_[8];   // "SMB" or "NFS"
-    uint32_t mounted_;   // 0=unmounted, 1=mounted, 2=error
-    uint8_t  pad_[4];    // 32+48+8+4+4 = 96
-};
-static_assert(sizeof(NetworkShareEntry) == 96);
-
-struct NetworkSharePage {
-    uint32_t          page_;
-    uint32_t          total_;
-    uint32_t          count_;
-    uint32_t          has_more_;
-    NetworkShareEntry entries_[2]; // 16 + 2×96 = 208 ≤ 256
-};
-static_assert(sizeof(NetworkSharePage) <= 256);
-
-struct ShareActionRequest {
-    char    name_[64]; // share name to mount or unmount
-    uint8_t pad_[192]; // 64+192 = 256
-};
-static_assert(sizeof(ShareActionRequest) == 256);
 
 // ── Proxy Settings ─────────────────────────────────────────────────────────
 // Flow:
@@ -733,36 +588,6 @@ struct NetworkShareRequest {
 };
 static_assert(sizeof(NetworkShareRequest) == 256);
 
-// ── Active Transfers ──────────────────────────────────────────────────────
-// com.freebsdx.Transfer — in-progress file transfer list and cancel control.
-
-enum class TransferOpcode : uint32_t {
-    ListActive       = 0x01, // uint32_t page → TransferPage
-    CancelTransfer   = 0x02, // TransferActionRequest → ack
-    TransferChanged  = 0x03, // broadcast (no payload — shell re-fetches)
-};
-
-struct TransferPage {
-    uint32_t page_;
-    uint32_t total_;
-    uint32_t has_more_;
-    uint32_t valid_;
-    char     id_[32];          // stable transfer id
-    char     filename_[64];    // file being transferred
-    uint64_t bytes_total_;     // total size in bytes
-    uint64_t bytes_done_;      // bytes transferred so far
-    uint32_t speed_kbps_;      // current transfer speed in KB/s
-    uint32_t direction_;       // 0=download, 1=upload
-    uint8_t  pad_[120];        // 16+32+64+8+8+4+4+120 = 256
-};
-static_assert(sizeof(TransferPage) == 256);
-
-struct TransferActionRequest {
-    char     id_[32];
-    uint8_t  pad_[224]; // 32+224 = 256
-};
-static_assert(sizeof(TransferActionRequest) == 256);
-
 // ── Saved Wi-Fi Networks ────────────────────────────────────────────────────
 // com.freebsdx.SavedWifi — known/remembered network list, independent of the
 // live scan+connect flow in NetworkOpcode.
@@ -813,28 +638,6 @@ struct SavedWifiResult {
     char     message_[124];   // why not, for the person
 };
 static_assert(sizeof(SavedWifiResult) == 128);
-
-// ── Data Saver ───────────────────────────────────────────────────────────────
-// com.freebsdx.DataSaver — reduces background network usage system-wide.
-
-enum class DataSaverOpcode : uint32_t {
-    GetState     = 0x01, // → DataSaverState
-    SetState     = 0x02, // DataSaverRequest → ack + broadcast
-    StateChanged = 0x03, // broadcast: DataSaverState
-};
-
-struct DataSaverState {
-    uint32_t enabled_;         // 1 = data saver on
-    uint32_t saved_mb_today_;  // estimated MB saved today (display only)
-    uint8_t  pad_[248];        // 4+4+248 = 256
-};
-static_assert(sizeof(DataSaverState) == 256);
-
-struct DataSaverRequest {
-    uint32_t enabled_;
-    uint8_t  pad_[252]; // 4+252 = 256
-};
-static_assert(sizeof(DataSaverRequest) == 256);
 
 // ── com.freebsdx.Fetch ───────────────────────────────────────────────────────
 // Network fetches for sandboxed apps (a Capsicum app can't open sockets). The

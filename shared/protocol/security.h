@@ -450,50 +450,6 @@ struct SshKeyRemoveRequest {
 };
 static_assert(sizeof(SshKeyRemoveRequest) <= 256);
 
-// ── App Permissions ───────────────────────────────────────────────────────────
-// com.freebsdx.AppPerms — per-application camera/mic/location permission matrix.
-// Compositor maintains a permission store in /var/db/freebsdx/permissions.db.
-// PermsChanged is broadcast when any app requests a new permission at runtime.
-//
-// Flow:
-//   1. xshell calls ListPerms on connect (paged).
-//   2. User toggles a permission → SetPerm → compositor updates the store,
-//      enforces via seccomp/Capsicum, broadcasts PermsChanged.
-//   3. Compositor broadcasts PermsChanged when an app requests a new permission.
-
-enum class AppPermOpcode : uint32_t {
-    ListPerms    = 0x01, // uint32_t page → AppPermPage
-    SetPerm      = 0x02, // AppPermSetRequest →
-    PermsChanged = 0x03, // broadcast (no payload — shell re-polls)
-};
-
-struct AppPermEntry {
-    char     app_id_[32]; // reverse-DNS bundle ID, e.g. "com.freebsdx.Camera"
-    char     name_[20];   // display name, e.g. "Camera"
-    uint32_t camera_;     // 1 = camera access granted
-    uint32_t mic_;        // 1 = microphone access granted
-    uint32_t location_;   // 1 = location access granted
-    // 32+20+4+4+4 = 64 bytes
-};
-static_assert(sizeof(AppPermEntry) == 64);
-
-struct AppPermPage {
-    uint32_t     page_;
-    uint32_t     total_;
-    uint32_t     count_;
-    uint32_t     has_more_;
-    AppPermEntry entries_[3]; // 16 + 3×64 = 208 ≤ 256
-};
-static_assert(sizeof(AppPermPage) <= 256);
-
-struct AppPermSetRequest {
-    char     app_id_[32];
-    uint32_t perm_;    // 0=camera, 1=mic, 2=location
-    uint32_t value_;   // 0=deny, 1=grant
-    uint8_t  pad_[216]; // 32+4+4+216 = 256
-};
-static_assert(sizeof(AppPermSetRequest) == 256);
-
 // ── App Sandbox ────────────────────────────────────────────────────────────
 // com.freebsdx.AppSandbox — per-app capability permission overrides.
 
@@ -630,39 +586,6 @@ struct SecurityKeyRequest {
     uint8_t  pad_[252]; // 4+252 = 256
 };
 static_assert(sizeof(SecurityKeyRequest) == 256);
-
-// ── Trusted Devices ──────────────────────────────────────────────────────────
-// com.freebsdx.TrustedDevices — devices allowed to pair/sync without a prompt.
-//
-// Flow:
-//   1. Shell calls ListDevices(page) → paged TrustedDevicePage.
-//   2. User taps a row → SetTrust(TrustedDeviceRequest) → ack + broadcast
-//      (flips trusted_ for that device).
-//   3. Compositor broadcasts DevicesChanged (no payload — shell re-fetches).
-
-enum class TrustedDeviceOpcode : uint32_t {
-    ListDevices    = 0x01, // uint32_t page → TrustedDevicePage
-    SetTrust       = 0x02, // TrustedDeviceRequest → ack + broadcast
-    DevicesChanged = 0x03, // broadcast (no payload — shell re-fetches)
-};
-
-struct TrustedDevicePage {
-    uint32_t page_;
-    uint32_t total_;
-    uint32_t valid_;
-    uint32_t has_more_;
-    char     device_name_[64];
-    uint32_t trusted_;    // 1 = trusted (no pairing prompt)
-    uint8_t  pad_[172];   // 16+64+4+172 = 256
-};
-static_assert(sizeof(TrustedDevicePage) == 256);
-
-struct TrustedDeviceRequest {
-    char     device_name_[64];
-    uint32_t trusted_;
-    uint8_t  pad_[188]; // 64+4+188 = 256
-};
-static_assert(sizeof(TrustedDeviceRequest) == 256);
 
 // ── com.freebsdx.Accounts (#37): Settings' Accounts page ──
 // The caller's own account, and the people who can sign in. What changes goes

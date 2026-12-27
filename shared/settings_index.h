@@ -48,6 +48,7 @@ struct Setting { const char* words; const char* label; const char* app; const ch
 inline constexpr Setting kSettings[] = {
     {"wifi wi-fi wireless ethernet internet", "Network", "com.freebsdx.settings", "network"},
     {"headphones keyboard mouse wireless pair", "Bluetooth", "com.freebsdx.settings", "bluetooth"},
+    {"print paper ink airprint cups", "Printers", "com.freebsdx.settings", "printers"},
     {"screen monitor resolution hidpi hdr vrr refresh rate hz", "Display", "com.freebsdx.settings", "display"},
     {"theme look colours", "Appearance", "com.freebsdx.settings", "appearance"},
     {"snap side by side windows split screen", "Multitasking", "com.freebsdx.settings", "multitasking"},
@@ -103,6 +104,7 @@ inline constexpr Setting kSettings[] = {
     {"clock zone utc city", "Time Zone", "com.freebsdx.settings", "timezone"},
     {"24 hour am pm clock format", "12 or 24-Hour Clock", "com.freebsdx.settings", "hour12"},
     {"installed uninstall remove reset data storage size broken", "Installed Apps", "com.freebsdx.settings", "installed"},
+    {"add new printer network wireless", "Add a Printer", "com.freebsdx.settings", "addprinter"},
     {"licence license open source copyright legal gpl mit fonts emoji", "Licences", "com.freebsdx.settings", "licences"},
     {"reset settings afresh default start over restore old undo", "Reset my settings", "com.freebsdx.settings", "resetsettings"},
     {"open with browser editor viewer", "Default Apps", "com.freebsdx.settings", "defaults"},

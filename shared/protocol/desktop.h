@@ -70,6 +70,10 @@ enum class PrintSpoolerOpcode : uint32_t {
     Show         = 0x07, // to the shell: PrintShow
     Answer       = 0x08, // the shell: PrintAnswer
     Submit       = 0x09, // app: PrintSubmit and the PDF's descriptor → PrintResponse
+    // Settings alone. The desktop looks for the printers and keeps what it found; what's
+    // added is one of those, by its number, never an address an app gives.
+    Find         = 0x0A, // page → FoundPrinterPage. Page 0 looks on the network, for two seconds
+    Add          = 0x0B, // a FoundPrinterPage's id_ → AddedPrinter; for administrators
 };
 
 enum class PrintPaper : uint32_t { Letter = 0, A4 = 1, Legal = 2, A3 = 3 };
@@ -91,6 +95,24 @@ struct PrinterListPage {      // 216 bytes ≤ 256
     PrinterInfo printer_;
 };
 static_assert(sizeof(PrinterListPage) <= 256);
+
+struct FoundPrinterPage {     // 220 bytes
+    uint32_t valid_;          // 0: past the end
+    uint32_t has_more_;
+    uint32_t id_;             // of this look; another look has others
+    uint32_t color_, two_sided_;
+    char     name_[72];       // all of it is what the printer says of itself
+    char     model_[72];
+    char     place_[40];
+    char     address_[16];
+};
+static_assert(sizeof(FoundPrinterPage) == 220);
+
+struct AddedPrinter {
+    int32_t  result_;         // 0, or -errno: -ESTALE look again, -ENEEDAUTH, -EHOSTUNREACH it didn't answer
+    char     name_[64];       // what it's called in the print system
+};
+static_assert(sizeof(AddedPrinter) <= 256);
 
 struct PrintAsk {             // app → compositor
     char     title_[128];     // what's printed: a file's name

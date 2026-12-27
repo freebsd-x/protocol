@@ -550,7 +550,7 @@ static_assert(sizeof(DnsResolverConfig) == 256);
 // com.freebsdx.NetworkShare — SMB and NFS share management.
 
 enum class NetworkShareMountOpcode : uint32_t {
-    ListShares   = 0x01, // uint32_t page → NetworkSharePage
+    ListShares   = 0x01, // uint32_t page → NetworkShareMountPage
     Mount        = 0x02, // NetworkShareMountRequest → ack
     Unmount      = 0x03, // NetworkShareRequest{share_id_} → ack
     ShareChanged = 0x04, // broadcast (no payload — shell re-fetches)

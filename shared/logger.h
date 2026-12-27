@@ -6,6 +6,9 @@
 #include <format>
 #include <source_location>
 #include <cstdlib>
+#include <cstring>
+#include <string_view>
+#include <type_traits>
 
 namespace fbx::shared {
 
@@ -21,6 +24,21 @@ enum class LogMode {
     SYSLOG,
     BOTH
 };
+
+namespace detail {
+// A field of a message (char name_[64]) as the text in it, up to its first zero: std::format
+// writes all of an array, the zeros too.
+template <typename T>
+inline constexpr bool kTextField = std::is_array_v<std::remove_reference_t<T>> &&
+    std::is_same_v<std::remove_cv_t<std::remove_extent_t<std::remove_reference_t<T>>>, char>;
+template <typename T>
+using Logged = std::conditional_t<kTextField<T>, std::string_view, T>;
+template <typename T>
+constexpr decltype(auto) logged(std::remove_reference_t<T>& v) noexcept {
+    if constexpr (kTextField<T>) return std::string_view(v, ::strnlen(v, std::extent_v<std::remove_reference_t<T>>));
+    else return static_cast<T&&>(v);
+}
+}  // namespace detail
 
 class Logger {
 public:
@@ -68,11 +86,11 @@ public:
     }
 
     template<typename... Args>
-    static void log(LogLevel level, std::format_string<Args...> fmt, Args&&... args) noexcept {
+    static void log(LogLevel level, std::format_string<detail::Logged<Args>...> fmt, Args&&... args) noexcept {
         if (!initialized_) return;
 
         try {
-            std::string message = std::format(fmt, std::forward<Args>(args)...);
+            std::string message = std::format(fmt, detail::logged<Args>(args)...);
             
             if (mode_ == LogMode::SYSLOG || mode_ == LogMode::BOTH) {
                 ::syslog(static_cast<int>(level), "%s", message.c_str());

@@ -902,6 +902,9 @@ enum class FetchOpcode : uint32_t {
     // The compositor passes the request on to xfetch as a Get with kFetchWebSocket, the
     // socket's other end attached.
     WebSocket        = 0x15,
+    // The pages' files kept between visits (kFetchKeep) gone: the Browser's settings; the
+    // browser only. Reply Ok.
+    ClearKept        = 0x16,
     ProviderRegister = 0x10,  // xfetch → compositor: "I serve com.freebsdx.Fetch"
     ProviderReply    = 0x11,  // xfetch → compositor: FetchReply (+ fd) for a relayed Get
     // xfetch → compositor, for a kFetchDownload: FetchReply.size_ = the whole size, once
@@ -969,6 +972,14 @@ inline constexpr uint32_t kFetchClearCookies = 1024;
 // attached descriptor is xfetch's end of the stream (shared/web_socket_stream.h), its 'R'
 // request first. Nothing is replied: what becomes of it is said on the stream.
 inline constexpr uint32_t kFetchWebSocket = 2048;
+// With kFetchWeb, a page's file (script, style sheet, picture, font), not the page: it may
+// come from the ones kept between visits, and be kept, as its server allows. Alone or with
+// kFetchScript (a GET with no more than a Referer). The compositor passes it on with the
+// site whose page it's for in url_, the address always in the descriptor (the files are
+// kept apart by site), or drops it where it doesn't know the site.
+inline constexpr uint32_t kFetchKeep = 4096;
+// From the compositor to xfetch only (an app's own is dropped): the kept files all removed.
+inline constexpr uint32_t kFetchClearKept = 8192;
 
 struct FetchRequest {
     uint32_t flags_;

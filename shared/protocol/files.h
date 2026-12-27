@@ -38,8 +38,12 @@ enum class FilesOpcode : uint32_t {
     ShareOpen = 0x13,   // [computer, folder, user, password] → text_: its path. It's in the list from then on
                         //   … and two more: "keep" (its password, in the keychain) or "kept" (the one that is) or "",
                         //   and the keychain's own password, once one of kShareKeychain… was the answer
+                        //   … and one more: the address it was found at (Nearby), or ""
     ShareClose  = 0x14, // [its path]
     ShareForget = 0x15, // [computer, folder]: closed, and out of the list; with "password": only its kept password
+    Nearby      = 0x17, // ["bonjour"] or ["windows"]: the computers nearby that share folders, looked for now, in two
+                        //   to six seconds → fd: for each the name to show, the one to open it by, its address;
+                        //   job_ 1: none were found, and the firewall is on
     ShareHelper = 0x16, // ["install"]: gets what opens them, the package freebsd-x-shares; ["wait"]: how that goes,
                         //   once it's done or in a second or two → error_: 0 it's here, EINPROGRESS, ENOENT it isn't,
                         //   ECANCELED it couldn't be got (text_: why)
@@ -50,6 +54,7 @@ inline constexpr int32_t kShareKeychainNew    = 1001;   // the keychain has no p
 inline constexpr int32_t kShareKeychainLocked = 1002;
 inline constexpr int32_t kShareKeychainWrong  = 1003;
 inline constexpr int32_t kShareNotKept        = 1004;
+inline constexpr int32_t kShareMoved          = 1005;   // it's at another address now (text_): to be asked before its kept password goes there
 
 // Undo: the last rename, new folder, copy, move or move to the Trash of the same window.
 // What was copied goes to the Trash; what has changed since, or whose old place is taken,

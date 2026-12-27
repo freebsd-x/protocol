@@ -40,6 +40,9 @@ enum class FilesOpcode : uint32_t {
                         //   and the keychain's own password, once one of kShareKeychain… was the answer
     ShareClose  = 0x14, // [its path]
     ShareForget = 0x15, // [computer, folder]: closed, and out of the list; with "password": only its kept password
+    ShareHelper = 0x16, // ["install"]: gets what opens them, the package freebsd-x-shares; ["wait"]: how that goes,
+                        //   once it's done or in a second or two → error_: 0 it's here, EINPROGRESS, ENOENT it isn't,
+                        //   ECANCELED it couldn't be got (text_: why)
 };
 
 // What ShareOpen answers besides an errno.

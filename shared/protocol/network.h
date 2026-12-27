@@ -547,7 +547,7 @@ struct DnsResolverConfig {
 static_assert(sizeof(DnsResolverConfig) == 256);
 
 // ── Network Shares ─────────────────────────────────────────────────────────
-// com.freebsdx.NetworkShare — SMB and NFS share management.
+// com.freebsdx.NetworkShare — NFS folders (Windows's are opened in Files: FilesOpcode::ShareOpen).
 
 enum class NetworkShareMountOpcode : uint32_t {
     ListShares   = 0x01, // uint32_t page → NetworkShareMountPage
@@ -575,9 +575,9 @@ struct NetworkShareMountRequest {
     char     host_[64];
     char     share_[64];
     char     mountpoint_[64];
-    char     user_[32];
-    char     password_[28];
-    uint32_t protocol_;     // 0=SMB, 1=NFS
+    char     user_[32];      // not used
+    char     password_[28];  // not used
+    uint32_t protocol_;     // 1=NFS; 0 (SMB) is refused
     uint8_t  pad_[0];       // 64+64+64+32+28+4 = 256
 };
 static_assert(sizeof(NetworkShareMountRequest) == 256);

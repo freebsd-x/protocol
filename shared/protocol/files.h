@@ -54,7 +54,7 @@ inline constexpr int32_t kShareKeychainNew    = 1001;   // the keychain has no p
 inline constexpr int32_t kShareKeychainLocked = 1002;
 inline constexpr int32_t kShareKeychainWrong  = 1003;
 inline constexpr int32_t kShareNotKept        = 1004;
-inline constexpr int32_t kShareMoved          = 1005;   // it's at another address now (text_): to be asked before its kept password goes there
+inline constexpr int32_t kShareMoved          = 1005;   // it isn't sure that it's the one at this address (text_): asked before a password goes there
 
 // Undo: the last rename, new folder, copy, move or move to the Trash of the same window.
 // What was copied goes to the Trash; what has changed since, or whose old place is taken,

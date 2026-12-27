@@ -34,11 +34,19 @@ enum class FilesOpcode : uint32_t {
     Event     = 0x10,   // → the app
     Fetch     = 0x11,   // [a file on a phone, camera or share] → fd: [the path of a copy of it here, to open]
     // Folders other computers share (SMB). Kept in a list: which, and for whom, never the password.
-    Shares    = 0x12,   // nothing → fd: for each its name, its path ("" if it isn't open), computer, folder, user
+    Shares    = 0x12,   // nothing → fd: for each its name, its path ("" if it isn't open), computer, folder, user, "1" if its password is kept
     ShareOpen = 0x13,   // [computer, folder, user, password] → text_: its path. It's in the list from then on
+                        //   … and two more: "keep" (its password, in the keychain) or "kept" (the one that is) or "",
+                        //   and the keychain's own password, once one of kShareKeychain… was the answer
     ShareClose  = 0x14, // [its path]
-    ShareForget = 0x15, // [computer, folder]: closed, and out of the list
+    ShareForget = 0x15, // [computer, folder]: closed, and out of the list; with "password": only its kept password
 };
+
+// What ShareOpen answers besides an errno.
+inline constexpr int32_t kShareKeychainNew    = 1001;   // the keychain has no password yet: the one given next is its own
+inline constexpr int32_t kShareKeychainLocked = 1002;
+inline constexpr int32_t kShareKeychainWrong  = 1003;
+inline constexpr int32_t kShareNotKept        = 1004;
 
 // Undo: the last rename, new folder, copy, move or move to the Trash of the same window.
 // What was copied goes to the Trash; what has changed since, or whose old place is taken,

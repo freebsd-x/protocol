@@ -322,7 +322,11 @@ enum class RenderMessageStatus : uint32_t {
     // from damage_width_ to damage_height_ (equal: none), logical pixels from the left.
     // The compositor takes the clicks that close one (the sign, the middle button on the
     // tab) and closes it itself: a page that hangs can't keep its tab open.
-    BarTab = 18
+    BarTab = 18,
+    // Client→server: one of a few areas, apart from each other, that the frame coming next
+    // changes, in its pixels: damage_x_, damage_y_, damage_width_, damage_height_. That
+    // FrameReady's own go around them all (and count if none of these came).
+    ChangedArea = 19
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock

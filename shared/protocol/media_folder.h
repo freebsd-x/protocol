@@ -4,6 +4,8 @@
 // chooses it in the shell's picker; the desktop remembers it, opens it and gives the app a
 // descriptor the kernel lets it read from and nothing else: no writing, and nothing outside
 // the folder, links included. Settings lists them and takes them back.
+// Code, our code editor, may have one too: that one it also writes in, and what it builds
+// and runs starts there (com.freebsdx.Terminal).
 
 #include <cstdint>
 

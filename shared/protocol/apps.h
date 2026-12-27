@@ -472,7 +472,7 @@ struct TerminalCreateRequest {
     char     name_[60];     // 60 — display name; empty = auto "session-N"
     uint16_t cols_;         //  2 — initial PTY width  (default 80)
     uint16_t rows_;         //  2 — initial PTY height (default 24)
-    uint8_t  pad_[192];     // 192
+    char     command_[192]; // 192 — from Code only: this, by /bin/sh, in its folder; empty = a shell
 };
 static_assert(sizeof(TerminalCreateRequest) == 256);
 

@@ -44,6 +44,8 @@ enum class FilesOpcode : uint32_t {
     Nearby      = 0x17, // ["bonjour"] or ["windows"]: the computers nearby that share folders, looked for now, in two
                         //   to six seconds → fd: for each the name to show, the one to open it by, its address;
                         //   job_ 1: none were found, and the firewall is on
+    ShareFolders = 0x18, // [computer, user, password, the address it was found at or ""] → fd: the name of each folder it
+                        //   shares; text_: the address it answered at, if its name couldn't be looked up
     ShareHelper = 0x16, // ["install"]: gets what opens them, the package freebsd-x-shares; ["wait"]: how that goes,
                         //   once it's done or in a second or two → error_: 0 it's here, EINPROGRESS, ENOENT it isn't,
                         //   ECANCELED it couldn't be got (text_: why)

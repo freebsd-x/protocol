@@ -180,6 +180,8 @@
 #define ICON_TRASH_COLOR          "\U0010F8AB"
 #define ICON_SNAPSHOTS_COLOR      "\U0010F8AC"
 #define ICON_DRIVE_COLOR          "\U0010F8AD"
+#define ICON_HOME                 "\U0010F8AE"
+#define ICON_MORE_VERTICAL        "\U0010F8AF"
 
 namespace fbx::shared {
 
@@ -360,6 +362,8 @@ inline constexpr IconName kIcons[] = {
     {"\U0010F8AB", "trash-color", "🗑"},
     {"\U0010F8AC", "snapshots-color", "🗂"},
     {"\U0010F8AD", "drive-color", "🖴"},
+    {"\U0010F8AE", "home", "⌂"},
+    {"\U0010F8AF", "more-vertical", "⋮"},
 };
 
 // An icon at a level below its top (U+10FC00 on), and its icon's sign.

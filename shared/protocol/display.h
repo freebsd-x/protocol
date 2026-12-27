@@ -647,35 +647,33 @@ struct AutoBrightnessRequest {
 static_assert(sizeof(AutoBrightnessRequest) <= 256);
 
 // ── Display Refresh Rate ──────────────────────────────────────────────────────
-// com.freebsdx.RefreshRate — quick selector for the primary display's refresh
-// rate.  Supported rates are signalled via a bitmask so the UI can dim buttons
-// for rates the current display does not support.
+// com.freebsdx.RefreshRate — how often the primary screen is drawn (Settings >
+// Display). The rates are the screen's own, at the size it has.
 //
-// supported_mask_ bitmask:  bit 0 = 60 Hz
-//                           bit 1 = 120 Hz
-//                           bit 2 = 144 Hz
-//                           bit 3 = 240 Hz
-//
-// Flow:
-//   1. xshell calls GetRate on connect; compositor reads the DRM mode list.
-//   2. SetRate sends the desired hz_; compositor calls drmModeSetCrtc.
-//   3. RateChanged broadcast fires after any change (own or Settings / hotplug).
+// SetRate changes it at once, but the change must be kept (KeepRate) within
+// kRefreshRateKeepSecs: a screen may offer a rate it can't show, and then nobody
+// could see to change it back. Not kept, the rate before returns by itself.
 
 enum class RefreshRateOpcode : uint32_t {
     GetRate      = 0x01, // → RefreshRateState
-    SetRate      = 0x02, // RefreshRateRequest → ack + broadcast
+    SetRate      = 0x02, // RefreshRateRequest → RefreshRateState (as it was, when it couldn't)
     RateChanged  = 0x03, // broadcast: RefreshRateState
+    KeepRate     = 0x04, // → RefreshRateState; the rate stays, at the next start too
 };
 
+inline constexpr uint32_t kRefreshRateKeepSecs = 15;
+
 struct RefreshRateState {
-    uint32_t current_hz_;    // active refresh rate in Hz (e.g. 60, 120, 144, 240)
-    uint32_t supported_mask_;// bitmask of supported rates (see above)
-    uint8_t  pad_[248];      // 4+4+248 = 256
+    uint32_t current_hz_;
+    uint32_t count_;         // of rates_, slowest first
+    uint32_t rates_[16];
+    uint32_t back_to_hz_;    // not 0: it goes back to this one unless it's kept
+    uint8_t  pad_[180];      // 4+4+64+4+180 = 256
 };
 static_assert(sizeof(RefreshRateState) == 256);
 
 struct RefreshRateRequest {
-    uint32_t hz_;       // desired refresh rate in Hz
+    uint32_t hz_;
     uint8_t  pad_[252];
 };
 static_assert(sizeof(RefreshRateRequest) <= 256);

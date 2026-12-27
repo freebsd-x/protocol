@@ -48,7 +48,7 @@ struct Setting { const char* words; const char* label; const char* app; const ch
 inline constexpr Setting kSettings[] = {
     {"wifi wi-fi wireless ethernet internet", "Network", "com.freebsdx.settings", "network"},
     {"headphones keyboard mouse wireless pair", "Bluetooth", "com.freebsdx.settings", "bluetooth"},
-    {"screen monitor resolution hidpi hdr vrr", "Display", "com.freebsdx.settings", "display"},
+    {"screen monitor resolution hidpi hdr vrr refresh rate hz", "Display", "com.freebsdx.settings", "display"},
     {"theme look colours", "Appearance", "com.freebsdx.settings", "appearance"},
     {"snap side by side windows split screen", "Multitasking", "com.freebsdx.settings", "multitasking"},
     {"audio speaker music", "Sound", "com.freebsdx.settings", "sound"},

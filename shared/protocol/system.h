@@ -891,6 +891,7 @@ enum class InstallOpcode : uint32_t {
     GetProgress = 0x04, // (empty) → InstallProgress
     Cancel      = 0x05, // (empty, no reply)
     Log         = 0x06, // InstallLogAsk → InstallLogLine: the last lines of what was done
+    FirstPerson = 0x07, // (empty) → InstallResult: who will use a computer nobody uses; the answers as for Start
 };
 
 struct InstallLogAsk {
@@ -974,11 +975,11 @@ struct RecoveryRow {
 };
 static_assert(sizeof(RecoveryRow) == 256);
 
-enum class RecoveryWhat : uint32_t { GoBack = 0, Reinstall, Check, Password, Copy, Reset };   // Copy: somebody's files, to a stick that's open; Reset: the system as it was installed, people and their files kept
+enum class RecoveryWhat : uint32_t { GoBack = 0, Reinstall, Check, Password, Copy, Reset, Erase };   // Copy: somebody's files, to a stick that's open; Reset: the system as it was installed, people and their files kept; Erase: nothing kept
 
 struct RecoveryAsk {
     uint32_t what_;           // RecoveryWhat
-    char     name_[128];      // GoBack: the boot environment; Password, Copy: whose
+    char     name_[128];      // GoBack: the boot environment; Password, Copy: whose; Erase: "quick", or empty: written over too
     char     hash_[124];      // Password: its hash; Copy: the stick, "da0s1"
 };
 static_assert(sizeof(RecoveryAsk) == 256);

@@ -110,6 +110,7 @@ enum class LoginOpcode : uint32_t {
     AuthResult   = 0x03, // compositor → greeter: result of Authenticate
     UsersPage    = 0x04, // compositor → greeter: one page of LoginUsersPage
     Register     = 0x05, // greeter → compositor: "I am the login greeter"
+    FirstDone    = 0x06, // the first-start page → compositor: somebody can sign in now
 };
 
 struct LoginUsersPage {

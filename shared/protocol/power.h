@@ -19,6 +19,8 @@ enum class PowerOpcode : uint32_t {
     SetSleepTimeout = 0x07,  // PowerSleepTimeoutRequest (non-sandboxed)
     GetSleepTimeout = 0x08,  // → PowerSleepTimeoutRequest (any app)
     PowerChanged    = 0x09,  // broadcast: plugged in or out, or the battery's percent or state changed
+    RebootRecovery  = 0x0A,  // Reboot, and Recovery starts instead of the system, once. From Settings: passed
+                             // on to the shell, which sends it once the open apps have closed
 };
 
 enum class PowerLidAction : uint32_t {
@@ -35,7 +37,8 @@ struct PowerState {
     uint32_t time_remaining_; // minutes until empty; 0xFFFFFFFF = unknown
     uint32_t time_to_full_;   // minutes until full, while charging; 0xFFFFFFFF = unknown
     uint32_t critical_;       // 1: nearly empty, on battery (it sleeps soon unless plugged in)
-    uint8_t  pad_[232];
+    uint32_t recovery_;       // 1: this computer has a recovery partition (PowerOpcode::RebootRecovery)
+    uint8_t  pad_[228];
 };
 static_assert(sizeof(PowerState) <= 256);
 

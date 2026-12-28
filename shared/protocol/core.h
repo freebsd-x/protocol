@@ -255,6 +255,9 @@ enum class InputEventType : uint32_t {
     // Super+1..9: the taskbar's app at place value_a_ (0 the first; consumed by xshell).
     TaskbarApp = 55,
 
+    // An app opened by its key (consumed by xshell): value_a_ 0 = Files, 1 = Settings.
+    OpenApp = 56,
+
     // Input method → the focused field: what's before the caret, and where is it on
     // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.
     ImeQuery = 47,

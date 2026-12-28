@@ -252,6 +252,9 @@ enum class InputEventType : uint32_t {
     // value_a_, value_b_ (there's no MouseMove meanwhile: it isn't anywhere).
     PointerMotion = 54,
 
+    // Super+1..9: the taskbar's app at place value_a_ (0 the first; consumed by xshell).
+    TaskbarApp = 55,
+
     // Input method → the focused field: what's before the caret, and where is it on
     // screen? (value_a_: the question's number.) Answered with IMEOpcode::Context.
     ImeQuery = 47,

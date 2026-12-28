@@ -17,6 +17,7 @@
 #include "shared/protocol/app_settings.h"
 #include "shared/protocol/clock.h"
 #include "shared/protocol/files.h"
+#include "shared/protocol/local_ai.h"
 #include "shared/protocol/media_folder.h"
 #include "shared/protocol/sticks.h"
 #include "shared/protocol/system.h"

@@ -466,8 +466,8 @@ enum class AppSandboxOpcode : uint32_t {
 struct AppSandboxConsentRequest {
     char     identifier_[64];
     char     display_name_[48];
-    uint32_t permission_;  // 0=network, 1=cam, 2=mic, 5=screencapture
-    char     detail_[140]; // network: the hosts it asks for, "\n" between; 64+48+4+140 = 256
+    uint32_t permission_;  // 0=network, 1=cam, 2=mic, 5=screencapture; or a question for once (kConsentLocalAi)
+    char     detail_[140]; // network: the hosts it asks for, "\n" between (kConsentLocalAi: what's fetched); 64+48+4+140 = 256
 };
 static_assert(sizeof(AppSandboxConsentRequest) == 256);
 

@@ -187,6 +187,7 @@ enum class RemoteDesktopOpcode : uint32_t {
     Disable       = 0x03, // stop RFB server, disconnect all clients
     SetPassword   = 0x04, // RemoteDesktopPasswordRequest → ack
     StatusChanged = 0x05, // broadcast: server started/stopped or client connected/disconnected
+    SetEncrypted  = 0x06, // uint32: 1 = only the encrypted sign-in is taken → RemoteDesktopStatus
 };
 
 struct RemoteDesktopStatus {
@@ -194,7 +195,9 @@ struct RemoteDesktopStatus {
     uint32_t port_;          // TCP port (default 5900)
     uint32_t client_count_;  // number of currently connected VNC clients
     uint32_t password_set_;  // 1 = password protection enabled
-    uint8_t  pad_[240];
+    uint32_t encrypted_only_; // 1 = a viewer that doesn't encrypt the connection is refused
+    char     fingerprint_[100]; // the certificate's SHA-256 (AB:CD:...), empty until there is one
+    uint8_t  pad_[136];
 };
 static_assert(sizeof(RemoteDesktopStatus) <= 256);
 

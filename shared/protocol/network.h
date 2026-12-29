@@ -786,6 +786,12 @@ inline constexpr uint32_t kFetchWebSocket = 2048;
 inline constexpr uint32_t kFetchKeep = 4096;
 // From the compositor to xfetch only (an app's own is dropped): the kept files all removed.
 inline constexpr uint32_t kFetchClearKept = 8192;
+// With kFetchWeb and kFetchCookies, a page's localStorage, kept between the browser's runs:
+// asked for as kFetchDocCookie, "<page url>\nR" for all that its address keeps, or "<page
+// url>\nW<changes>" for what its scripts changed (both as in shared/site_storage.h). The
+// reply's body is "<page url>\ntext/plain\n" and, for a read, what's kept. For the
+// process's own site only; ClearCookies empties it too.
+inline constexpr uint32_t kFetchDocStorage = 16384;
 
 struct FetchRequest {
     uint32_t flags_;

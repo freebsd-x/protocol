@@ -350,6 +350,23 @@ inline void moveSeries(Event& e, int by) {
 
 // ── Contacts ────────────────────────────────────────────────────────────────
 
+// A Korean, Chinese or Japanese name: all of it Hangul, kana or Han.
+inline bool eastern(std::string_view s) {
+    if (s.empty() || s.size() % 3) return false;
+    for (size_t i = 0; i < s.size(); i += 3) {
+        const auto at = [&](size_t k) { return static_cast<uint32_t>(static_cast<unsigned char>(s[i + k])); };
+        if ((at(0) & 0xF0) != 0xE0 || (at(1) & 0xC0) != 0x80 || (at(2) & 0xC0) != 0x80) return false;
+        const uint32_t c = (at(0) & 0x0F) << 12 | (at(1) & 0x3F) << 6 | (at(2) & 0x3F);
+        if (!((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x3041 && c <= 0x30FF))) return false;
+    }
+    return true;
+}
+// Both, as they're said: "Ann Lee", but 홍길동, the family's name first and without a space.
+inline std::string fullName(const std::string& first, const std::string& last) {
+    if (first.empty() || last.empty()) return first + last;
+    return eastern(first) && eastern(last) ? last + first : first + " " + last;
+}
+
 struct Contact {
     uint32_t id = 0;
     std::string uid;
@@ -360,7 +377,7 @@ struct Contact {
     Fields other;
 
     [[nodiscard]] std::string name() const {
-        std::string n = first.empty() || last.empty() ? first + last : first + " " + last;
+        std::string n = fullName(first, last);
         if (n.empty()) n = !organization.empty() ? organization : !emails.empty() ? emails[0].second : !phones.empty() ? phones[0].second : "";
         return n;
     }

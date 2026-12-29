@@ -1,15 +1,18 @@
 #pragma once
 // The settings there are, what finds them, and how well a name is what was typed: the
 // desktop's search and the Settings app look in the same list, so both open the same place.
+#include "shared/hangul_names.h"
+
 #include <algorithm>
 #include <string>
 #include <string_view>
 
 namespace find {
 
-// Small letters (A–Z; Korean and the rest have none, or stay as they are).
+// Small letters (A–Z; Korean and the rest have none, or stay as they are), Korean in whole
+// syllables.
 inline std::string folded(std::string_view s) {
-    std::string out(s);
+    std::string out = fbx::shared::wholeSyllables(s);
     for (char& c : out) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     return out;
 }

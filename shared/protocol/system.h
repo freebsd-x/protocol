@@ -82,6 +82,7 @@ enum class DiskOpcode : uint32_t {
     Eject          = 0x06, // payload: DiskNameRequest → DiskStatusResponse
     ListZpools     = 0x07, // → paged ZpoolListPage
     GetIoStats     = 0x08, // page in payload[0..3] → paged DiskIoPage (KB/s per disk)
+    FormatDisk     = 0x09, // payload: DiskFormatRequest (a whole disk) → DiskStatusResponse (async): one partition in place of all
     DiskChanged    = 0xFF, // broadcast: topology or mount state changed
 };
 

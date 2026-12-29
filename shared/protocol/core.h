@@ -252,8 +252,7 @@ enum class InputEventType : uint32_t {
     // value_a_, value_b_ (there's no MouseMove meanwhile: it isn't anywhere).
     PointerMotion = 54,
 
-    // Super+1..9: the taskbar's app at place value_a_ (0 the first; consumed by xshell).
-    TaskbarApp = 55,
+    // (55 was Super+1..9 for the taskbar's apps, for a day.)
 
     // An app opened by its key (consumed by xshell): value_a_ 0 = Files, 1 = Settings.
     OpenApp = 56,

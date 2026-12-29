@@ -261,7 +261,7 @@ enum class WindowOpcode : uint32_t {
     SetTitle     = 0x01, // client → server: set the window's title bar text
     Raise        = 0x02, // client → server: raise and focus a surface (payload: uint32_t surface_id)
     Maximize     = 0x03, // shell → server: maximize a surface (payload: uint32_t surface_id)
-    SetWorkspace = 0x04, // shell → server: move surface to workspace (WinWorkspaceRequest)
+    SetWorkspace = 0x04, // shell → server: that workspace in view (WinWorkspaceRequest), with this window if one's given
     SetAlwaysOnTop = 0x05, // shell → server: toggle always-on-top (WinAlwaysOnTopRequest)
     Minimize     = 0x06, // shell → server: uint32_t surface_id (Raise brings it back)
     Close        = 0x07, // shell → server: uint32_t surface_id, as its close button
@@ -452,6 +452,7 @@ struct WindowRow {
     char     title_[152];
     uint32_t snap_group_;      // snapped with others (#38), 0: not
     uint8_t  snap_layout_, snap_zone_;
+    uint8_t  desk_;            // the workspace it's on, 0 the first (on another than the one in view: minimized_)
 };
 static_assert(sizeof(WindowRow) <= 256);
 

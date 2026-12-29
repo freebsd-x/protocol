@@ -81,6 +81,24 @@ inline std::string cut(std::string_view s, size_t most) {
     while (most > 0 && (static_cast<unsigned char>(s[most]) & 0xC0) == 0x80) --most;
     return std::string(s.substr(0, most));
 }
+// A file's name in at most `most` bytes, with its ending: "A long… name.pdf" stays a PDF.
+inline std::string cutName(std::string_view name, size_t most) {
+    if (name.size() <= most) return std::string(name);
+    const size_t dot = name.rfind('.');
+    const std::string_view end = dot != std::string_view::npos && dot > 0 && name.size() - dot <= 12 && name.size() - dot < most ? name.substr(dot) : std::string_view{};
+    return cut(name.substr(0, name.size() - end.size()), most - end.size()) + std::string(end);
+}
+// Where a save window starts ("/home/me/Pictures", "notes.txt" or "/home/me//notes.txt"), in at
+// most `most` bytes. The name is shortened; a folder is whole or, with no room for it, left out.
+inline std::string cutSaveStart(std::string_view start, size_t most) {
+    if (start.size() <= most) return std::string(start);
+    if (!start.starts_with('/')) return cutName(start, most);
+    const size_t at = start.find("//");
+    if (at == std::string_view::npos) return {};
+    const std::string_view name = start.substr(at + 2);
+    if (at + 2 + std::min<size_t>(name.size(), 60) > most) return cutName(name, most);
+    return std::string(start.substr(0, at + 2)) + cutName(name, most - at - 2);
+}
 // For a char array in a message: cut to fit, always ended.
 template <size_t N>
 void put(char (&to)[N], std::string_view s) {

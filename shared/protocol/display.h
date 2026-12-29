@@ -513,6 +513,55 @@ struct RefreshRateRequest {
 };
 static_assert(sizeof(RefreshRateRequest) <= 256);
 
+// ── Screens ───────────────────────────────────────────────────────────────────
+// com.freebsdx.Screens — how the laptop's screen and a monitor are used together
+// (Settings > Display). Each monitor has its own choice, there again whenever it is.
+//
+// A choice that turns a screen off, or changes its size, must be kept (Keep) within
+// kScreensKeepSecs: not kept, the one before returns by itself.
+
+enum class ScreensOpcode : uint32_t {
+    Get      = 0x01, // → ScreensState
+    Set      = 0x02, // ScreensRequest → ScreensState (as it was, when it couldn't)
+    Changed  = 0x03, // broadcast: ScreensState
+    Keep     = 0x04, // → ScreensState
+    SetScale = 0x05, // ScreenScaleRequest → ScreensState
+};
+
+inline constexpr uint32_t kScreensKeepSecs = 15;
+
+enum class ScreensShow : uint32_t { Both = 0, Same = 1, Laptop = 2, Monitor = 3 };
+
+struct ScreensState {
+    uint32_t monitor_;            // 0: none is plugged in, and the rest of it says nothing
+    uint32_t show_;               // ScreensShow
+    uint32_t monitor_main_;       // the taskbar and new windows are on the monitor
+    uint32_t monitor_left_;       // it stands to the left of the laptop's screen
+    uint32_t can_same_;           // it has the laptop's size, which "the same on both" needs
+    uint32_t lid_shut_;           // the laptop's screen is dark whatever was chosen
+    uint32_t keep_;               // not 0: unless it's kept, it goes back to this ScreensShow + 1
+    uint32_t laptop_w_, laptop_h_, laptop_scale_pct_;     // pixels
+    uint32_t monitor_w_, monitor_h_, monitor_scale_pct_;
+    char     name_[32];           // the monitor's own name for itself; empty if it says none
+    uint8_t  pad_[172];           // 13*4+32+172 = 256
+};
+static_assert(sizeof(ScreensState) == 256);
+
+struct ScreensRequest {
+    uint32_t show_;               // ScreensShow
+    uint32_t monitor_main_;
+    uint32_t monitor_left_;
+    uint8_t  pad_[244];
+};
+static_assert(sizeof(ScreensRequest) == 256);
+
+struct ScreenScaleRequest {
+    uint32_t of_monitor_;         // 1: the monitor's, 0: the laptop's
+    uint32_t pct_;                // 100, 125, 150, 200 or 300
+    uint8_t  pad_[248];
+};
+static_assert(sizeof(ScreenScaleRequest) == 256);
+
 // ── Screenshot & Recordings ───────────────────────────────────────────────────
 // com.freebsdx.Captures — screenshot and screen-recording file index.
 // Compositor writes captures to ~/Pictures/Screenshots/ and ~/Videos/Captures/.

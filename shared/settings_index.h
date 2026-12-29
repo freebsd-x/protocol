@@ -80,6 +80,8 @@ inline constexpr Setting kSettings[] = {
     {"backlight dark bright", "Brightness", "com.freebsdx.settings", "brightness"},
     {"night light warm blue eyes", "Night Shift", "com.freebsdx.settings", "nightshift"},
     {"size zoom hidpi 200% bigger", "Display Scale", "com.freebsdx.settings", "scale"},
+    {"monitor hdmi tv second external mirror duplicate extend projector", "Screens", "com.freebsdx.settings", "screens"},
+    {"primary taskbar monitor", "Main screen", "com.freebsdx.settings", "mainscreen"},
     {"light theme colour", "Dark Mode", "com.freebsdx.settings", "darkmode"},
     {"color colour blue purple orange", "Accent Colour", "com.freebsdx.settings", "accent"},
     {"background picture photo", "Wallpaper", "com.freebsdx.settings", "wallpaper"},

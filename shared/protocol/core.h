@@ -365,6 +365,10 @@ constexpr uint32_t kLockSurfaceId  = 998;
 // window and over the wallpaper. A shell surface the compositor doesn't trust: it gets the
 // presses on the bare desktop, and nothing more than an app may do.
 constexpr uint32_t kDesktopSurfaceId = 997;
+// The taskbar on the second screen: xshell's `--second-bar`, its own process. The
+// compositor gives it that screen's width and the taskbar's height, puts it at that
+// screen's bottom, and hides it while there's no second screen (or the same on both).
+constexpr uint32_t kSecondBarSurfaceId = 996;
 
 struct RenderMessage {
     uint32_t surface_id_;

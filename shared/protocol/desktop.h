@@ -356,6 +356,9 @@ enum class ShellOpcode : uint32_t {
     // Over when the app says so, at Esc, and when another window or the desktop's own is used.
     PointerHold       = 0x15,
     PointerHeld       = 0x16,   // compositor→that app: FullscreenRequest, how it is now
+    // second taskbar→compositor: its Start button. The shell's Start opens (or closes), as
+    // with the Super key. No payload; only from a trusted client.
+    OpenStart         = 0x17,
 };
 
 struct SnapPanel {
@@ -453,6 +456,7 @@ struct WindowRow {
     uint32_t snap_group_;      // snapped with others (#38), 0: not
     uint8_t  snap_layout_, snap_zone_;
     uint8_t  desk_;            // the workspace it's on, 0 the first (on another than the one in view: minimized_)
+    uint8_t  screen_;          // the screen it's on (the output it's mostly over), 0 the main one
 };
 static_assert(sizeof(WindowRow) <= 256);
 

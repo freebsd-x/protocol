@@ -66,7 +66,8 @@ inline constexpr int32_t kShareMoved          = 1005;   // it isn't sure that it
 // Empty: [what's to go…] as ListTrash gave it; without any, all that's there.
 // Pack: [archive to make, item, item…]. Unpack: [archive, folder to, password, wanted…], all
 // of it without any wanted; more than one thing goes in a folder named after the archive.
-enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5, Undo = 6, Pack = 7, Unpack = 8 };
+// Erase: deleted for good, not to the Trash (Shift+Delete); can't be undone.
+enum class FilesVerb : uint32_t { Copy = 1, Move = 2, Trash = 3, Restore = 4, Empty = 5, Undo = 6, Pack = 7, Unpack = 8, Erase = 9 };
 
 struct FilesList { uint32_t hidden_; };
 struct FilesDrag { uint32_t changeable_; };   // 0: from a snapshot (copied, never moved)      // 1: also what starts with a dot

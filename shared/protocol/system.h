@@ -105,7 +105,7 @@ static_assert(sizeof(DiskListPage) == 256);
 struct PartitionInfo { // 240 bytes
     char     disk_[16];        //  16  e.g. "ada0"
     char     name_[32];        //  32  e.g. "ada0p3"  → 48
-    char     fs_type_[16];     //  16  e.g. "freebsd-ufs"  → 64
+    char     fs_type_[16];     //  16  a key of file_systems.h: "fat32", "freebsd-swap"  → 64
     char     mount_point_[64]; //  64  e.g. "/"  → 128
     char     label_[32];       //  32  → 160
     uint64_t size_bytes_;      //   8  → 168

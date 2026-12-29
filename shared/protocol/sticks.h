@@ -31,7 +31,8 @@ static_assert(sizeof(StickInfo) == 216);
 struct StickPage {
     uint32_t  index_, count_;
     StickInfo stick_;
-    uint8_t   pad_[32];
+    char      type_[16];      // what it's formatted as: a key of file_systems.h; empty: not known
+    uint8_t   pad_[16];
 };
 static_assert(sizeof(StickPage) == 256);
 

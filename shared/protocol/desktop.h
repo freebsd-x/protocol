@@ -61,7 +61,7 @@ struct ZfsActionResponse {
 static_assert(sizeof(ZfsActionResponse) == 256);
 
 // ─── Printing ─────────────────────────────────────────────────────────────────
-// Service: com.freebsdx.Print (CUPS, through lpstat and lp).
+// Service: com.freebsdx.Print (our own: IPP to printers that need no driver, by xprint).
 //
 // No app prints by itself. It asks (Ask), the desktop shows its print window (Show), and
 // only once the user has pressed Print there (Answer) may that app hand over one document
@@ -80,12 +80,14 @@ enum class PrintSpoolerOpcode : uint32_t {
     // added is one of those, by its number, never an address an app gives.
     Find         = 0x0A, // page → FoundPrinterPage. Page 0 looks on the network, for two seconds
     Add          = 0x0B, // a FoundPrinterPage's id_ → AddedPrinter; for administrators
+    Remove       = 0x0C, // PrinterName → AddedPrinter: one of this computer's taken away; for administrators
+    AddAddress   = 0x0D, // PrinterAddress → AddedPrinter: one the look doesn't find; for administrators
 };
 
 enum class PrintPaper : uint32_t { Letter = 0, A4 = 1, Legal = 2, A3 = 3 };
 
 struct PrinterInfo {          // 200 bytes
-    char     name_[48];       // CUPS printer name (null-terminated)
+    char     name_[48];       // the printer's name in the printers file (null-terminated)
     char     description_[80];// human-readable description
     char     location_[64];   // e.g. "Office, 2nd floor"
     uint32_t is_default_;     // 1 = system default printer
@@ -97,10 +99,30 @@ struct PrinterListPage {      // 216 bytes ≤ 256
     uint32_t total_;          // total number of printers available
     uint32_t page_;           // 0-based index of this message (one printer per page)
     uint32_t count_;          // 1, or 0 past the end
-    uint32_t running_;        // is the print system (cupsd) running?
+    uint32_t running_;        // always 1: printing is the desktop's own (was: cupsd running)
     PrinterInfo printer_;
+    uint32_t problem_;        // PrinterProblem: what it says is wrong (0 nothing)
 };
 static_assert(sizeof(PrinterListPage) <= 256);
+
+// What's wrong at a printer, the one that matters most (printer_ops.h: problemOf).
+enum class PrinterProblem : uint32_t { None = 0, NoPaper = 1, Jam = 2, Open = 3, LowInk = 4, NoInk = 5, Away = 6, Attention = 7 };
+// Its words, to be translated where they're shown.
+inline const char* printerProblemWords(uint32_t p) {
+    static constexpr const char* kWords[] = {"", "Out of paper", "Paper jam", "A cover is open", "Ink or toner is low",
+                                             "Out of ink or toner", "Not answering", "Needs attention"};
+    return p < 8 ? kWords[p] : "";
+}
+
+struct PrinterName {          // Remove
+    char     name_[64];
+};
+static_assert(sizeof(PrinterName) <= 256);
+
+struct PrinterAddress {       // AddAddress: "192.168.0.9", or with ":port"
+    char     address_[64];
+};
+static_assert(sizeof(PrinterAddress) <= 256);
 
 struct FoundPrinterPage {     // 220 bytes
     uint32_t valid_;          // 0: past the end

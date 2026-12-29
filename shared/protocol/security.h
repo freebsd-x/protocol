@@ -109,7 +109,8 @@ enum class LoginOpcode : uint32_t {
     Authenticate = 0x02, // LoginAuthRequest (username+pw) → LoginAuthResult
     AuthResult   = 0x03, // compositor → greeter: result of Authenticate
     UsersPage    = 0x04, // compositor → greeter: one page of LoginUsersPage
-    Register     = 0x05, // greeter → compositor: "I am the login greeter"
+    Register     = 0x05, // greeter → compositor: "I am the login greeter"; the reply's uint32_t
+                         // is 1 when it's to play the start-up sound (xkit AudioPlayer::startupSound)
     FirstDone    = 0x06, // the first-start page → compositor: somebody can sign in now
 };
 

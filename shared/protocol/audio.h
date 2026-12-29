@@ -40,6 +40,11 @@ enum class AudioOpcode : uint32_t {
     // began it (its voice-recognition button opens the Assistant listening, as Super+H
     // does) is told, and stops showing it.
     VoiceRecognitionOff = 0x0E,
+    // The sound at start-up: played once, when the sign-in screen first shows after the
+    // computer starts (the screen is told to in the reply to LoginOpcode::Register).
+    // A uint32_t, 1 for on (as it begins) or 0. Set: a bare reply.
+    GetStartupSound = 0x0F,
+    SetStartupSound = 0x10,
 };
 
 enum class AudioInputStatus : uint32_t {

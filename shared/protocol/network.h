@@ -797,6 +797,10 @@ inline constexpr uint32_t kFetchClearKept = 8192;
 // process's own site only; ClearCookies empties it too. "<page url>\nI<request>" is for its
 // IndexedDB, kept apart: what's asked and answered is as in xweb's script_idb.h.
 inline constexpr uint32_t kFetchDocStorage = 16384;
+// From the compositor to xfetch only, with kFetchWeb: the language to ask the site for, its
+// number (shared/web_identity.h) in these bits.
+inline constexpr uint32_t kFetchLanguageShift = 16;
+inline constexpr uint32_t kFetchLanguageMask = 0xFu << kFetchLanguageShift;
 
 struct FetchRequest {
     uint32_t flags_;

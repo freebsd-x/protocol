@@ -137,7 +137,7 @@ static_assert(sizeof(AudioAppVolumeRequest) == 256);
 struct AudioStreamInfo {        // 64 bytes
     uint32_t stream_id_;
     uint32_t volume_;           // current per-stream volume 0-100
-    char     app_name_[56];     // app identifier or "Unknown"
+    char     app_name_[56];     // the app's name (in English), its program's, or "Unknown"
 };
 static_assert(sizeof(AudioStreamInfo) == 64);
 

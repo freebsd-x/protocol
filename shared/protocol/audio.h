@@ -164,6 +164,9 @@ struct AudioStreamRequest {
 // played it leaves silent: a client can see where playing is (to write ahead of it, and
 // keep pictures in time with it), and running dry is silence, not the ring again.
 inline constexpr uint32_t kAudioStreamClocked = 1;
+// With it: played once, and then the desktop closes it. (A short sound's stream stayed open
+// till the next one, and the mixer at work for it: an hour, for a notification's.)
+inline constexpr uint32_t kAudioStreamOnce = 2;
 
 struct AudioRingHeader {
     uint64_t played_samples;   // samples (not frames: both channels) played since it opened

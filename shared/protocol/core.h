@@ -237,6 +237,9 @@ enum class InputEventType : uint32_t {
     // Compositor → Wayland bridge: the pointer is now over this surface (value_a_;
     // 0 = none of yours). Its MouseMoves are relative to that surface's origin.
     PointerSurface = 46,
+    // Compositor → Wayland bridge: what's typed goes to this surface from now on (value_a_;
+    // 0 = to none of yours).
+    KeyboardSurface = 57,
 
     // Super+. : the emoji window (consumed by xshell). (48 is left for the start menu.)
     EmojiToggle = 49,
@@ -334,7 +337,11 @@ enum class RenderMessageStatus : uint32_t {
     ChangedArea = 19,
     // Client→server, of a window that said kAsksSizes: what its program asks for, a
     // WindowAsk in stride_. (The whole screen is ShellOpcode::Fullscreen.)
-    WindowAsked = 20
+    WindowAsked = 20,
+    // Server→client, to a window that said kAsksSizes: where on the screen its content is
+    // (damage_x_, damage_y_: its top left corner), and the part of that screen its menus
+    // can be in (geom_x_, geom_y_, geom_w_, geom_h_). Sent when either changes.
+    WindowAt = 21
 };
 
 // See RenderMessageStatus::WindowAsked.
@@ -342,7 +349,9 @@ enum class WindowAsk : uint32_t {
     Maximize = 1, Unmaximize = 2, Minimize = 3,
     Move = 4,        // it goes with the pointer, whose button is down
     OwnFrame = 5,    // the program draws the title bar, edges and shadow itself: we draw none
-    OurFrame = 6     // as at first: we draw them
+    OurFrame = 6,    // as at first: we draw them
+    Front = 7        // it's to be in front, and in use (a link opened in it): done if the
+                     // person has just clicked something, or pressed Enter; not over typing
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock

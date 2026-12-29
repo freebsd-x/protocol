@@ -331,7 +331,18 @@ enum class RenderMessageStatus : uint32_t {
     // Client→server: one of a few areas, apart from each other, that the frame coming next
     // changes, in its pixels: damage_x_, damage_y_, damage_width_, damage_height_. That
     // FrameReady's own go around them all (and count if none of these came).
-    ChangedArea = 19
+    ChangedArea = 19,
+    // Client→server, of a window that said kAsksSizes: what its program asks for, a
+    // WindowAsk in stride_. (The whole screen is ShellOpcode::Fullscreen.)
+    WindowAsked = 20
+};
+
+// See RenderMessageStatus::WindowAsked.
+enum class WindowAsk : uint32_t {
+    Maximize = 1, Unmaximize = 2, Minimize = 3,
+    Move = 4,        // it goes with the pointer, whose button is down
+    OwnFrame = 5,    // the program draws the title bar, edges and shadow itself: we draw none
+    OurFrame = 6     // as at first: we draw them
 };
 
 // Reserved shell surface ids. The desktop shell uses kShellSurfaceId; the lock
@@ -382,6 +393,15 @@ struct RenderMessage {
 // SurfaceReady's buffer_index_. Between two that both say so, the compositor decides a
 // window's size; with any other, a frame's size is the window's.
 constexpr uint32_t kResizes = 0x52535A31; // "RSZ1"
+
+// "Ask me for a size": the Wayland bridge says so in SurfaceCreated's stride_. Such a
+// window takes the size it draws, as one that says nothing does; but the compositor asks
+// it for another (ConfigureRequest: of its content, without a shadow it draws) when it's
+// maximized, snapped, on the whole screen, or dragged larger, and says in stride_ how the
+// window is then: kWindowIs and the bits below.
+constexpr uint32_t kAsksSizes = 0x41535A31; // "ASZ1"
+constexpr uint32_t kWindowIs = 0x80000000;
+constexpr uint32_t kIsMaximized = 1, kIsFullscreen = 2, kIsResizing = 4;
 
 // "Tell me when you're done with a buffer": a client that waits for BufferReleased
 // before drawing into a buffer again says so in SurfaceCreated's (or

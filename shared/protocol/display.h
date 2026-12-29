@@ -526,7 +526,16 @@ enum class ScreensOpcode : uint32_t {
     Changed  = 0x03, // broadcast: ScreensState
     Keep     = 0x04, // → ScreensState
     SetScale = 0x05, // ScreenScaleRequest → ScreensState
+    GetModes = 0x06, // → ScreenModes: the monitor's, largest first
+    SetMode  = 0x07, // ScreenModeRequest → ScreensState (kept as Set's choice is: Keep)
 };
+
+// A picture size and rate a monitor offers (the size in its own pixels).
+struct ScreenMode {
+    uint16_t w_, h_, hz_;
+    bool operator==(const ScreenMode&) const = default;
+};
+static_assert(sizeof(ScreenMode) == 6);
 
 inline constexpr uint32_t kScreensKeepSecs = 15;
 
@@ -543,7 +552,10 @@ struct ScreensState {
     uint32_t laptop_w_, laptop_h_, laptop_scale_pct_;     // pixels
     uint32_t monitor_w_, monitor_h_, monitor_scale_pct_;
     char     name_[32];           // the monitor's own name for itself; empty if it says none
-    uint8_t  pad_[172];           // 13*4+32+172 = 256
+    ScreenMode monitor_mode_;     // what it shows now (all 0: not lit)
+    ScreenMode mode_back_;        // while mode_keep_: what it goes back to (all 0: the one it prefers)
+    uint32_t mode_keep_;          // 1: the mode chosen isn't kept yet (Keep, or it goes back)
+    uint8_t  pad_[156];           // 14*4+32+12+156 = 256
 };
 static_assert(sizeof(ScreensState) == 256);
 
@@ -554,6 +566,19 @@ struct ScreensRequest {
     uint8_t  pad_[244];
 };
 static_assert(sizeof(ScreensRequest) == 256);
+
+struct ScreenModes {
+    uint32_t   count_;
+    ScreenMode preferred_;        // the one it says suits it best (all 0: it says none)
+    ScreenMode modes_[41];
+};
+static_assert(sizeof(ScreenModes) == 256);
+
+struct ScreenModeRequest {
+    ScreenMode mode_;             // all 0: the one it prefers
+    uint8_t    pad_[250];
+};
+static_assert(sizeof(ScreenModeRequest) == 256);
 
 struct ScreenScaleRequest {
     uint32_t of_monitor_;         // 1: the monitor's, 0: the laptop's

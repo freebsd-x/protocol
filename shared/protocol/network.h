@@ -648,6 +648,7 @@ static_assert(sizeof(SavedWifiResult) == 128);
 // (xserver/fetch_policy.h) and relays it to the xfetch daemon, which does the
 // HTTP(S) and keeps a disk cache; the body comes back as a read-only
 // shared-memory fd attached to the reply (bodies outgrow a 256-byte payload).
+constexpr uint32_t kSessionLook = 1; // SessionRestore: which there are, not taking them
 constexpr uint32_t kTabBehind = 1;   // TabOpen: the new tab opened behind the one it's opened from
 enum class FetchOpcode : uint32_t {
     Get              = 0x01,  // app → compositor: FetchRequest; reply FetchReply (+ fd when ok)
@@ -696,8 +697,11 @@ enum class FetchOpcode : uint32_t {
     TabClose         = 0x0E,
     // The tab closed last, taken off that list: reply Ok + fd, its state; Unavailable if none.
     TabReopen        = 0x0F,
-    // A Browser started on its own (no address): the tabs open when it last ended, if no
-    // other tab is open. Reply Ok + fd, "<length>\n<state>" for each; Unavailable if none.
+    // The tabs open when the Browser last ended suddenly (it or the desktop crashed, the
+    // power went): a window closed, or a session ended, leaves none. For the first tab
+    // of a Browser started with no other open, and the one that takes its place. Reply Ok + fd,
+    // "<length>\n<state>" for each; Unavailable if none. With FetchRequest.flags_
+    // kSessionLook they're there to ask for again; without, they're the asker's now.
     SessionRestore   = 0x13,
     // Every site's cookies gone (the Browser's settings; the browser only). Reply Ok.
     ClearCookies     = 0x14,

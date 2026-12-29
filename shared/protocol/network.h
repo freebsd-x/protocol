@@ -790,7 +790,8 @@ inline constexpr uint32_t kFetchClearKept = 8192;
 // asked for as kFetchDocCookie, "<page url>\nR" for all that its address keeps, or "<page
 // url>\nW<changes>" for what its scripts changed (both as in shared/site_storage.h). The
 // reply's body is "<page url>\ntext/plain\n" and, for a read, what's kept. For the
-// process's own site only; ClearCookies empties it too.
+// process's own site only; ClearCookies empties it too. "<page url>\nI<request>" is for its
+// IndexedDB, kept apart: what's asked and answered is as in xweb's script_idb.h.
 inline constexpr uint32_t kFetchDocStorage = 16384;
 
 struct FetchRequest {

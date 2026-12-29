@@ -3,6 +3,12 @@
 // XBus services: the desktop: windows, shell, apps, files, notifications and accessibility.
 // Part of shared/protocol.h (review #10), which includes every part.
 
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+#include <string>
+#include <string_view>
+
 #include "shared/protocol/core.h"
 
 namespace fbx::shared {
@@ -686,7 +692,37 @@ enum class DnDOpcode : uint32_t {
     DragLeave = 0x03,  // server → target: cursor left your surface
     Drop      = 0x04,  // server → target: user released — here is the data
     DragEnd   = 0x05,  // server → source: drag finished (dropped or cancelled)
+    Part      = 0x06,  // either way: a part of data too long for data_ (DnDPart), all of them
+                       // just before the StartDrag or the Drop, whose own data_ is empty then
 };
+
+inline constexpr uint32_t kMostDragged = 4096;   // bytes
+
+struct DnDPart {
+    uint32_t at_;           // where these belong; 0 begins anew
+    uint32_t total_;        // of all the parts, at most kMostDragged
+    char     bytes_[248];
+};
+static_assert(sizeof(DnDPart) == 256);
+
+// The parts as they come (`have`: empty at first): what doesn't follow on is dropped.
+inline void joinPart(std::string& have, const DnDPart& p) {
+    if (p.at_ == 0) have.clear();
+    if (p.at_ != have.size() || p.total_ > kMostDragged || p.at_ >= p.total_) { have.clear(); return; }
+    have.append(p.bytes_, std::min<size_t>(sizeof(p.bytes_), p.total_ - p.at_));
+}
+
+// `data` in parts, each given to `send`.
+template <class Send>
+void eachPart(std::string_view data, Send&& send) {
+    for (size_t at = 0; at < data.size(); at += sizeof(DnDPart::bytes_)) {
+        DnDPart p{};
+        p.at_ = static_cast<uint32_t>(at);
+        p.total_ = static_cast<uint32_t>(data.size());
+        std::memcpy(p.bytes_, data.data() + at, std::min(sizeof(p.bytes_), data.size() - at));
+        send(p);
+    }
+}
 
 struct DnDStartRequest {
     uint32_t surface_id_;   //  4 — source surface identifier

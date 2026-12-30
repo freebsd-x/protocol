@@ -88,7 +88,8 @@ static_assert(sizeof(LockAuthRequest) == 256);
 
 struct LockTimeoutRequest {
     uint32_t seconds_;  // 0 = never lock automatically
-    uint8_t  pad_[252];
+    uint32_t how_long_; // HowLong, for SetTimeout (ForNow: or the user's own, if that's sooner)
+    uint8_t  pad_[248];
 };
 static_assert(sizeof(LockTimeoutRequest) <= 256);
 

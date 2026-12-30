@@ -132,13 +132,15 @@ struct PowerProfileState {
     uint32_t cpu_freq_mhz_;   // current CPU freq (0 if unknown)
     uint32_t cpu_max_mhz_;    // max available freq (0 if unknown)
     uint32_t cpu_min_mhz_;    // min available freq (0 if unknown)
-    uint8_t  pad_[240];
+    uint32_t for_now_;        // 1 = set ForNow (Battery Saver), until it's put Back
+    uint8_t  pad_[236];
 };
 static_assert(sizeof(PowerProfileState) == 256);
 
 struct PowerProfileRequest {
     uint32_t profile_;        // PowerProfileLevel
-    uint8_t  pad_[252];
+    uint32_t how_long_;       // HowLong (Back: `profile_` isn't looked at)
+    uint8_t  pad_[248];
 };
 static_assert(sizeof(PowerProfileRequest) == 256);
 

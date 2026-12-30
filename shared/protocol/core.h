@@ -12,6 +12,11 @@ namespace fbx::shared {
 // the desktop again on it (EX_TEMPFAIL).
 inline constexpr int kSessionRestartExitCode = 75;
 
+// How long a setting made for the user holds (LockTimeoutRequest, PowerProfileRequest).
+// Kept: it's the user's choice, saved. ForNow (Battery Saver): their own stays saved, and is
+// used again on Back or when the desktop next starts.
+enum class HowLong : uint32_t { Kept = 0, ForNow = 1, Back = 2 };
+
 // com.freebsdx.Session: ending the desktop session (Stop, Restart: only xsession
 // may ask). AskToClose: the shell, before SignOut, a restart or switching off: the apps
 // that want to be asked are, as by their close button; it goes on once none is left, nor a program running in a Terminal, nor a copy

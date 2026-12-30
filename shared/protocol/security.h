@@ -66,6 +66,8 @@ enum class LockOpcode : uint32_t {
     GetTimeout       = 0x05, // → LockTimeoutRequest (any app)
     LockStateChanged = 0x06, // broadcast: lock state changed (LockState payload)
     Register         = 0x07, // LockScreen.xapp → compositor: "I am the lock screen"
+    UnlockPin        = 0x08, // LockAuthRequest, password_ = the PIN (empty: may one be tried?)
+                             // → LockState, pin_ = xsessiond's answer (xserver/pin.h)
 };
 
 struct LockState {
@@ -75,7 +77,8 @@ struct LockState {
     // and whether that's because there were too many (carved from the padding).
     uint32_t retry_after_s_;
     uint32_t locked_out_;
-    uint8_t  pad_[240];
+    int32_t  pin_;           // UnlockPin's answer: 1 right, 0 wrong, 2 may be tried, < 0 why not (pin.h)
+    uint8_t  pad_[236];
 };
 static_assert(sizeof(LockState) == 256);
 
@@ -113,6 +116,9 @@ enum class LoginOpcode : uint32_t {
     Register     = 0x05, // greeter → compositor: "I am the login greeter"; the reply's uint32_t
                          // is 1 when it's to play the start-up sound (xkit AudioPlayer::startupSound)
     FirstDone    = 0x06, // the first-start page → compositor: somebody can sign in now
+    AuthenticatePin = 0x07, // LoginAuthRequest, password_ = the PIN (empty: may one be tried?) →
+                            // AuthResult, pin_ = xsessiond's answer (xserver/pin.h); the sign-in
+                            // screen's alone, and only where xsessiond starts the desktops
 };
 
 struct LoginUsersPage {
@@ -139,7 +145,8 @@ struct LoginAuthResult {
     uint32_t locked_out_;    // 1 = rejected by brute-force throttle (not a bad password)
     uint32_t retry_after_s_; // seconds to wait before retrying (when locked_out_ or backing off)
     uint32_t too_many_;      // 1 = the password was right, but as many are signed in as may be
-    uint8_t  pad_[176];
+    int32_t  pin_;           // AuthenticatePin's: 1 right, 0 wrong, 100 + digits may be tried, < 0 why not
+    uint8_t  pad_[172];
 }; // 256 bytes — locked_out_/retry_after_s_ carved from pad (layout-compatible)
 static_assert(sizeof(LoginAuthResult) == 256);
 
@@ -607,6 +614,9 @@ enum class AccountsOpcode : uint32_t {
     SharingPassword = 0x0B, // AccountPasswordRequest → AccountResult: the caller's password for folders shared with
                             // other computers; current_ = their sign-in password, next_ = the new one (empty: none any
                             // more); both empty: is there one (-ENOENT: no)?
+    Pin          = 0x0C, // AccountPasswordRequest → AccountResult: the caller's PIN for this computer (pin.h);
+                         // current_ = their password, next_ = the PIN (empty: none any more); both empty: is
+                         // there one (-ENOENT: no)? -EACCES: the password wasn't right.
 };
 
 struct AccountPerson {      // 120 B

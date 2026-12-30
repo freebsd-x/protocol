@@ -2,6 +2,7 @@
 // The settings there are, what finds them, and how well a name is what was typed: the
 // desktop's search and the Settings app look in the same list, so both open the same place.
 #include "shared/hangul_names.h"
+#include "shared/letter_case.h"
 
 #include <algorithm>
 #include <string>
@@ -9,12 +10,9 @@
 
 namespace find {
 
-// Small letters (A–Z; Korean and the rest have none, or stay as they are), Korean in whole
-// syllables.
+// Small letters, Korean in whole syllables.
 inline std::string folded(std::string_view s) {
-    std::string out = fbx::shared::wholeSyllables(s);
-    for (char& c : out) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    return out;
+    return fbx::shared::lowerCase(fbx::shared::wholeSyllables(s));
 }
 inline bool inWord(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || static_cast<unsigned char>(c) >= 0x80; }
 

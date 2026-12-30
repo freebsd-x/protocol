@@ -603,6 +603,9 @@ enum class AccountsOpcode : uint32_t {
     Changed      = 0x08, // broadcast
     DiskPassword = 0x09, // AccountPasswordRequest → AccountResult: an encrypted disk's; both empty: is it encrypted (-ENOENT: no)?
     ResetSettings = 0x0A, // AccountResetRequest → AccountResetState; done as the desktop starts again, right away
+    SharingPassword = 0x0B, // AccountPasswordRequest → AccountResult: the caller's password for folders shared with
+                            // other computers; current_ = their sign-in password, next_ = the new one (empty: none any
+                            // more); both empty: is there one (-ENOENT: no)?
 };
 
 struct AccountPerson {      // 120 B
@@ -658,5 +661,37 @@ static_assert(sizeof(AccountResetRequest) == 256 && sizeof(AccountResetState) ==
 
 struct AccountResult { int32_t result_; uint8_t pad_[252]; };
 static_assert(sizeof(AccountResult) == 256);
+
+// ── com.freebsdx.Sharing: folders of this computer shared with other computers (SMB) ──
+// Files ("Share this folder") and Settings (Sharing) only. One person's folders at a time, from
+// their own home; xsessiond keeps the list (share_listener.h) and the port open while it has one.
+enum class SharingOpcode : uint32_t {
+    List  = 0x01, // index (uint32) → SharingEntry: the index-th shared folder
+    Share = 0x02, // SharingFolder → SharingResult: shared (a folder shared already: its name and mode changed)
+    Stop  = 0x03, // SharingFolder (name_) → SharingResult: no longer shared
+};
+
+struct SharingEntry {
+    int32_t  result_;       // 0; -ENOENT: no such index (total_ still said)
+    uint16_t total_;        // how many folders are shared
+    uint8_t  writable_;     // others may change what's in it
+    uint8_t  others_;       // 1: someone else on this computer shares their folders (none of these are the caller's)
+    char     name_[48];     // as other computers see it
+    char     path_[200];
+};
+static_assert(sizeof(SharingEntry) == 256);
+
+struct SharingFolder {
+    uint8_t writable_;
+    uint8_t pad_[7];
+    char    name_[48];
+    char    path_[200];     // a folder in the caller's home
+};
+static_assert(sizeof(SharingFolder) == 256);
+
+// -EBUSY: someone else's folders are shared; -EEXIST: that name is taken; -EINVAL: not a
+// folder that can be shared (outside the home, the home itself, hidden, not there).
+struct SharingResult { int32_t result_; uint8_t pad_[252]; };
+static_assert(sizeof(SharingResult) == 256);
 
 }  // namespace fbx::shared

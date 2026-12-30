@@ -665,7 +665,8 @@ static_assert(sizeof(EnvSetRequest) == 256);
 
 struct EnvUnsetRequest {
     char    key_[64];    // var name (null-terminated)
-    uint8_t pad_[192];   // 64+192 = 256
+    uint32_t entry_id_;  // as in EnvVarEntry (its name may be cut there); 0: by key_
+    uint8_t pad_[188];   // 64+4+188 = 256
 };
 static_assert(sizeof(EnvUnsetRequest) == 256);
 
@@ -967,7 +968,7 @@ struct BeEntry {
     char     created_[20]; // "2026-07-20 09:15"
     uint32_t active_;      // 1 = currently booted
     uint32_t next_boot_;   // 1 = activated for next boot
-    uint8_t  pad_[4];      // 40+20+4+4+4 = 72 bytes
+    uint32_t entry_id_;    // which it is, whole name or not; 40+20+4+4+4 = 72 bytes
 };
 static_assert(sizeof(BeEntry) == 72);
 
@@ -982,7 +983,8 @@ static_assert(sizeof(BePage) <= 256);
 
 struct BeActionRequest {
     char    name_[64]; // BE name to activate or delete
-    uint8_t pad_[192];
+    uint32_t entry_id_; // as in BeEntry (its name may be cut there); 0: by name_
+    uint8_t pad_[188];
 };
 static_assert(sizeof(BeActionRequest) == 256);
 

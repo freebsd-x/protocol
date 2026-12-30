@@ -970,7 +970,13 @@ enum class FileChooserOpcode : uint32_t {
     // and path_ set; cancelled_ == 1; or count_ == 0 with the reason in path_.
     OpenFd    = 0x07,  // app → service: read + write where allowed, else read-only
     SaveFd    = 0x08,  // app → service: writable, created if new, contents kept
+    // Several at once: as OpenFd, but the reply's count_ is how many were picked, with
+    // the first of them; NextFd (a FileChooserResponse with the reply's request_id_) is
+    // answered with the next, by the requester alone, until each has been handed over.
+    OpenFds   = 0x09,  // app → service: any number of files, up to kMaxPicked
+    NextFd    = 0x0a,  // app → service: the next of them
 };
+inline constexpr uint32_t kMaxPicked = 100;
 
 // Filters for choosing a folder: only folders are listed, or files too, either may be
 // chosen. With nothing selected, "Choose" takes the folder shown.
@@ -991,6 +997,7 @@ struct FileChooserRequest {
 static_assert(sizeof(FileChooserRequest) == 256);
 
 // Sent by xshell for Respond; broadcast by service for Response.
+// Several files picked: one Respond each, in order, count_ in all of them how many.
 // 256 bytes.
 struct FileChooserResponse {
     uint32_t opcode_;     // 4  — FileChooserOpcode::Respond or ::Response

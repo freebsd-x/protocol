@@ -346,7 +346,11 @@ enum class RenderMessageStatus : uint32_t {
     // Server→client, to a window that said kAsksSizes: where on the screen its content is
     // (damage_x_, damage_y_: its top left corner), and the part of that screen its menus
     // can be in (geom_x_, geom_y_, geom_w_, geom_h_). Sent when either changes.
-    WindowAt = 21
+    WindowAt = 21,
+    // Server→client: the window is the one the person is at (width_ 1: the keyboard is its,
+    // or a menu's or question's of the same program, with the screen lit and unlocked) or
+    // isn't any more (width_ 0). Not told: it isn't.
+    InFront = 22
 };
 
 // See RenderMessageStatus::WindowAsked.

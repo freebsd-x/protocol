@@ -670,7 +670,25 @@ enum class SharingOpcode : uint32_t {
     List  = 0x01, // index (uint32) → SharingEntry: the index-th shared folder
     Share = 0x02, // SharingFolder → SharingResult: shared (a folder shared already: its name and mode changed)
     Stop  = 0x03, // SharingFolder (name_) → SharingResult: no longer shared
+    // SharingPeople (name_) → SharingPeople: who beside the caller may open that folder (count_
+    // 0: everyone with a sharing password, or the caller alone, as its mine_ says).
+    People    = 0x04,
+    // SharingPeople → SharingResult: these may open it beside the caller (it becomes mine_ if
+    // it wasn't; count_ 0 leaves it the caller's alone). -EINVAL: not a login of this computer.
+    SetPeople = 0x05,
 };
+
+inline constexpr size_t kSharingMostPeople = 11;   // on one folder, beside its owner
+struct SharingPeople {
+    int32_t result_;        // (a reply's) 0, or -ENOENT: no such folder of the caller's
+    uint8_t count_;
+    uint8_t guest_;         // (a reply's) a guest may open it too
+    uint8_t pad_[2];
+    char    name_[48];      // the folder, as other computers see it
+    char    logins_[kSharingMostPeople][17];
+    uint8_t pad2_[13];
+};
+static_assert(sizeof(SharingPeople) == 256);
 
 struct SharingEntry {
     int32_t  result_;       // 0; -ENOENT: no such index (total_ still said)
@@ -686,7 +704,9 @@ static_assert(sizeof(SharingEntry) == 256);
 struct SharingFolder {
     uint8_t writable_;
     uint8_t mine_;          // for the caller alone (else everyone with a sharing password)
-    uint8_t pad_[6];
+    uint8_t guest_;         // 0: as it was; 1: no guests; 2: a guest may open it too (read-only and
+                            // for everyone only: else no guests)
+    uint8_t pad_[5];
     char    name_[48];
     char    path_[200];     // a folder in the caller's home
 };

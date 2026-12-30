@@ -674,7 +674,8 @@ enum class SharingOpcode : uint32_t {
 
 struct SharingEntry {
     int32_t  result_;       // 0; -ENOENT: no such index (total_ still said)
-    uint16_t total_;        // how many folders are shared
+    uint8_t  total_;        // how many folders are shared (at most 64)
+    uint8_t  mine_;         // 1: for its owner alone; 0: for everyone with a sharing password
     uint8_t  writable_;     // others may change what's in it
     uint8_t  others_;       // 1: someone else on this computer shares their folders (none of these are the caller's)
     char     name_[48];     // as other computers see it
@@ -684,7 +685,8 @@ static_assert(sizeof(SharingEntry) == 256);
 
 struct SharingFolder {
     uint8_t writable_;
-    uint8_t pad_[7];
+    uint8_t mine_;          // for the caller alone (else everyone with a sharing password)
+    uint8_t pad_[6];
     char    name_[48];
     char    path_[200];     // a folder in the caller's home
 };

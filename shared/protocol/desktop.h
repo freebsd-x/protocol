@@ -514,6 +514,9 @@ enum class AppManagerOpcode : uint32_t {
     Reset           = 0x07,
     // AppIdentifierRequest: its data folder shown in Files (made if it isn't there).
     OpenData        = 0x08,
+    // Settings, before Install: AppInstallRequest → AppPackageInfo. What the package says it is
+    // and who signed it. Install then refuses it if it's another by that time.
+    Inspect         = 0x09,
 };
 
 // Describes one installed application (fits in XBusMessage.payload_ with page header).
@@ -541,6 +544,32 @@ struct AppInstallRequest {
     char path_[252]; // absolute local path
 }; // 252 bytes
 static_assert(sizeof(AppInstallRequest) <= 256);
+
+// Inspect's answer.
+enum class AppPackageState : uint32_t {
+    Fine = 0,
+    Gone = 1,                 // no such file (or it isn't a file)
+    NotAnApp = 2,             // it can't be read, or there's no app in it
+    Ours = 3,                 // it says it's one of the desktop's own apps: it can't be installed
+};
+enum class AppPackageSigned : uint32_t {
+    No = 0,                   // nobody signed it
+    Trusted = 1,              // with a key that's trusted here (signer_)
+    Unknown = 2,              // signed, but not with one that's trusted here
+};
+struct AppPackageInfo {
+    AppPackageState  state_;
+    AppPackageSigned signed_;
+    uint32_t         only_signed_;    // 1 = only packages signed with a trusted key may be installed
+    uint32_t         pad_;
+    uint64_t         bytes_;          // the package's size
+    char             name_[48];
+    char             identifier_[64];
+    char             version_[16];
+    char             there_[16];      // the version installed now; "" if it isn't
+    char             signer_[88];     // the key's name, or the key itself
+}; // 256 bytes
+static_assert(sizeof(AppPackageInfo) == 256);
 
 // Request payload for Uninstall / GetAppInfo (app identifier string).
 struct AppIdentifierRequest {

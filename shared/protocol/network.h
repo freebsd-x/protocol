@@ -82,6 +82,7 @@ enum class BluetoothOpcode : uint32_t {
     DeviceChanged = 0x0B,  // broadcast: connection/pair state changed
     StateChanged  = 0x0C,  // broadcast: BluetoothState (adapter power, a scan begun or over)
     PairingDone   = 0x0D,  // broadcast: BluetoothPairingDone (a Pair or Connect is over)
+    PairingCode   = 0x0E,  // broadcast: BluetoothPairingCode (to be typed on the keyboard being paired)
 };
 
 // Compact 6-byte BD_ADDR stored as 6 chars (MSB first, e.g. "00:11:22:33:44:55")
@@ -136,6 +137,14 @@ struct BluetoothPairingDone {
     uint8_t       pad_[232];
 };
 static_assert(sizeof(BluetoothPairingDone) <= 256);
+
+// Typed on the keyboard that's being paired, then Enter: it proves that it's the one connected to.
+struct BluetoothPairingCode {
+    BluetoothAddr addr_;
+    char          code_[10];     // digits
+    uint8_t       pad_[228];
+};
+static_assert(sizeof(BluetoothPairingCode) <= 256);
 
 // ─── VPN (WireGuard) ──────────────────────────────────────────────────────
 // com.freebsdx.VPN — wg(4) kernel module; wg-quick bring-up/tear-down.

@@ -321,6 +321,8 @@ enum class RenderMessageStatus : uint32_t {
     // closes the window itself (SurfaceClosed) when it's ready, after asking about
     // unsaved work, say, or doesn't. A client that hasn't answered when asked again
     // three seconds or more later (it hangs) is closed anyway.
+    // A Browser tab's (TabClosing, in stride_): it says itself, as its page changes, whether
+    // it's to be asked; stride_ 1 to it is the whole window closing, and it says so back.
     CloseRequested = 15,
     // Client→server: what of a title bar the client draws itself (kDrawsBar) takes
     // clicks, as stretches of it from left to right. See kDrawsBar.
@@ -351,6 +353,18 @@ enum class RenderMessageStatus : uint32_t {
     // or a menu's or question's of the same program, with the screen lit and unlocked) or
     // isn't any more (width_ 0). Not told: it isn't.
     InFront = 22
+};
+
+// What a Browser tab says of its closing, in a CloseRequested's stride_ (the browser and
+// xwebview only). One whose page may ask to stay (it hears "beforeunload", and the person did
+// something in it) is sent CloseRequested instead of being closed; one that hasn't answered
+// that in two seconds hangs, and is closed.
+enum class TabClosing : uint32_t {
+    GotIt = 0,
+    WontAsk = 1,     // closed without a word from now on (as at first)
+    MayAsk = 2,      // to be sent CloseRequested first
+    Asking = 3,      // the person is being asked: it's to be the tab in front
+    Close = 4        // it can go: the tab, or with width_ 1 the window, if no other tab asks
 };
 
 // See RenderMessageStatus::WindowAsked.

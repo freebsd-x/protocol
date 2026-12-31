@@ -297,6 +297,7 @@ enum class WindowOpcode : uint32_t {
     // by the compositor: the shell says where, and never gets what's in them.
     Pictures     = 0x08,
     RaiseGroup   = 0x09, // shell → server: uint32_t surface_id; it and those snapped with it
+    SetBadge     = 0x0A, // client → server: WindowBadgeRequest, how many things wait in its own window
 };
 
 struct WindowPicture { uint32_t surface_id_; float x_, y_, w_, h_; };   // logical pixels
@@ -312,6 +313,13 @@ struct WindowTitleRequest {
     char     title_[252];   // null-terminated UTF-8 title
 };
 static_assert(sizeof(WindowTitleRequest) <= 256);
+
+// How many things wait for the user in a window (unread messages, say): the taskbar shows
+// it on the app's icon. 0: none.
+struct WindowBadgeRequest {
+    uint32_t surface_id_;   // the client's own surface id
+    uint32_t count_;
+};
 
 struct WinWorkspaceRequest {
     uint32_t surface_id_;
@@ -485,8 +493,10 @@ struct WindowRow {
     uint8_t  snap_layout_, snap_zone_;
     uint8_t  desk_;            // the workspace it's on, 0 the first (on another than the one in view: minimized_)
     uint8_t  screen_;          // the screen it's on (the output it's mostly over), 0 the main one
+    uint16_t badge_;           // how many things wait in it, as it said (WindowBadgeRequest); kMostBadge at most
 };
 static_assert(sizeof(WindowRow) <= 256);
+inline constexpr uint32_t kMostBadge = 999;
 
 // ── App Package Manager (com.freebsdx.AppManager) ───────────────────────────
 

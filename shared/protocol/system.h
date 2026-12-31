@@ -400,7 +400,8 @@ static_assert(sizeof(UpdateAvailableState) <= 256);
 // Flow:
 //   1. xshell polls ListTop every 5 s alongside thermal/connections.
 //   2. ProcessService reads /proc or sysctl kern.proc.all, sorts by CPU%.
-//   3. Kill sends SIGTERM, or SIGKILL when that's what is asked for; the system
+//   3. Kill first asks an app that asks before its window is closed, as the close button
+//      does (ok_ 2: it's for the person to answer there). Any other is sent SIGTERM, or SIGKILL when that's what is asked for; the system
 //      lets it reach only the user's own.
 enum class ProcessOpcode : uint32_t {
     ListTop = 0x01, // → paged ProcessPage sorted by CPU% descending
@@ -438,7 +439,7 @@ struct ProcessKillRequest {
 static_assert(sizeof(ProcessKillRequest) <= 256);
 
 struct ProcessKillResult {
-    uint32_t ok_;
+    uint32_t ok_;            // 1: told to end; 2: asked to close, and it may ask about unsaved work
     char     message_[124];  // why not, in words for the user
 };
 static_assert(sizeof(ProcessKillResult) == 128);

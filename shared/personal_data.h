@@ -205,6 +205,8 @@ struct Event {
     uint8_t weekdays = 0;                  // weekly: bit 0 = Sunday …; 0 = the first day's
     int nth = 0;                           // monthly: the first day's weekday, the 1st–5th or
                                            // (-1) last in the month; 0 = its day of the month
+    int week_from = 1;                     // weekly: the weekday its weeks begin on (0 = Sunday), which
+                                           // decides the days of "every other week"
     int until = kNoDay;                    // the last day it may happen on
     std::vector<int> skipped;              // the days it doesn't after all, in order
 
@@ -228,6 +230,7 @@ inline Fields fieldsOf(const Event& e) {
         add("repeat", kNames[static_cast<int>(e.repeat)]);
         if (e.every != 1) add("every", std::to_string(e.every));
         if (e.weekdays) add("weekdays", std::to_string(e.weekdays));
+        if (e.week_from != 1) add("week-from", std::to_string(e.week_from));
         if (e.nth) add("nth", std::to_string(e.nth));
         if (e.until != kNoDay) add("until", dayText(e.until));
         for (const int d : e.skipped) add("skip", dayText(d));
@@ -263,6 +266,7 @@ inline Event eventFrom(const Fields& fields) {
         else if (k == "every") e.every = num(1, 1000, 1);
         else if (k == "weekdays") e.weekdays = static_cast<uint8_t>(num(0, 127, 0));
         else if (k == "nth") e.nth = num(-1, 5, 0);
+        else if (k == "week-from") e.week_from = num(0, 6, 1);
         else if (k == "until") e.until = dayFrom(v);
         else if (k == "skip") { if (const int d = dayFrom(v); d != kNoDay) e.skipped.push_back(d); }
         else if (k == "birthday") e.birthday = v == "1";
@@ -292,11 +296,11 @@ inline std::vector<int> occurrences(const Event& e, int from, int to, bool all =
         for (int d = first + (every - (first - e.day) % every) % every; d <= to; d += every) add(d);
         break;
     case Repeat::Weekly: {
-        // (Weeks begin on Monday, as in calendar files: it matters for "every other week".)
-        const auto monday = [](int d) { return d - (weekdayOf(d) + 6) % 7; };
+        // (Weeks begin on Monday, as in calendar files that don't say: it matters for "every other week".)
+        const auto begins = [&e](int d) { return d - (weekdayOf(d) + 7 - e.week_from) % 7; };
         const uint8_t on = e.weekdays ? e.weekdays : static_cast<uint8_t>(1u << weekdayOf(e.day));
-        const int step = 7 * every, begin = monday(e.day);
-        for (int week = begin + (monday(first) - begin) / step * step; week <= to; week += step)
+        const int step = 7 * every, begin = begins(e.day);
+        for (int week = begin + (begins(first) - begin) / step * step; week <= to; week += step)
             for (int i = 0; i < 7; ++i)
                 if (on >> weekdayOf(week + i) & 1) add(week + i);
         break;
@@ -362,8 +366,10 @@ inline void moveSeries(Event& e, int by) {
     if (e.weekdays) {
         const int r = (by % 7 + 7) % 7;
         e.weekdays = static_cast<uint8_t>((e.weekdays << r | e.weekdays >> (7 - r)) & 127);
+        if (e.every > 1) e.week_from = (e.week_from + r) % 7;      // (with its days, or two of them part)
     }
-    if (e.nth > 0) e.nth = (dateOf(e.day).day - 1) / 7 + 1;
+    // (The last in the month, moved to a day that isn't: the 4th, not one a week after where it was put.)
+    if (const Date d = dateOf(e.day); e.nth > 0 || (e.nth < 0 && d.day + 7 <= daysIn(d.year, d.month))) e.nth = (d.day - 1) / 7 + 1;
 }
 
 // ── Contacts ────────────────────────────────────────────────────────────────

@@ -217,9 +217,14 @@ struct ModemStatus {
     char     provider_[64];     // the network's name, as the modem gives it
     char     address_[20];      // its IPv4 address, while connected
     char     model_[64];        // what it is ("Huawei E3372", the firmware's name, ...)
-    uint8_t  pad_[72];
+    // Data sent and received through it, in bytes, cut to whole megabytes (10^6: told once a
+    // megabyte, not at every look): since it connected, and this month (kept in modem.used).
+    uint64_t used_now_;
+    uint64_t used_month_;
+    uint8_t  pad_[56];
 };
 static_assert(sizeof(ModemStatus) == 256);
+static_assert(offsetof(ModemStatus, used_now_) == 184 && offsetof(ModemStatus, used_month_) == 192);
 
 struct ModemPinRequest {
     char    interface_[16];

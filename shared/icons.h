@@ -182,6 +182,7 @@
 #define ICON_DRIVE_COLOR          "\U0010F8AD"
 #define ICON_HOME                 "\U0010F8AE"
 #define ICON_MORE_VERTICAL        "\U0010F8AF"
+#define ICON_SIGNAL               "\U0010F8B0"
 
 namespace fbx::shared {
 
@@ -364,6 +365,7 @@ inline constexpr IconName kIcons[] = {
     {"\U0010F8AD", "drive-color", "🖴"},
     {"\U0010F8AE", "home", "⌂"},
     {"\U0010F8AF", "more-vertical", "⋮"},
+    {"\U0010F8B0", "signal", "📶"},
 };
 
 // An icon at a level below its top (U+10FC00 on), and its icon's sign.
@@ -376,6 +378,10 @@ inline constexpr IconName kIconLevels[] = {
     {"\U0010FC05", "battery", "🔋"},
     {"\U0010FC06", "battery", "🔋"},
     {"\U0010FC07", "battery", "🔋"},
+    {"\U0010FC08", "signal", "📶"},
+    {"\U0010FC09", "signal", "📶"},
+    {"\U0010FC0A", "signal", "📶"},
+    {"\U0010FC0B", "signal", "📶"},
 };
 
 // An icon that shows a value (0 to 1: Wi-Fi's strength, the volume, the battery) at that
@@ -394,6 +400,12 @@ inline constexpr IconName kIconLevels[] = {
         if (value < 0.15) return "\U0010FC05";
         if (value < 0.5) return "\U0010FC06";
         if (value < 0.85) return "\U0010FC07";
+    }
+    if (icon == "\U0010F8B0") {   // signal
+        if (value < 0.2) return "\U0010FC08";
+        if (value < 0.45) return "\U0010FC09";
+        if (value < 0.7) return "\U0010FC0A";
+        if (value < 0.95) return "\U0010FC0B";
     }
     return std::string(icon);
 }

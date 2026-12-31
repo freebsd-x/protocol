@@ -186,6 +186,59 @@ struct VpnImportResult {    // (begins as VpnStatus does)
 };
 static_assert(sizeof(VpnImportResult) == 256);
 
+// ─── Mobile network (a modem) ─────────────────────────────────────────────────
+// com.freebsdx.Modem — a USB modem dongle, a phone sharing its connection over USB, or a
+// built-in modem (xserver/modem_info.h has the three kinds). Reading is open to every app;
+// the rest is Settings' and the shell's. The SIM's PIN and the APN's password are passed on
+// to xsessiond and kept nowhere.
+enum class ModemOpcode : uint32_t {
+    GetStatus    = 0x01,  // → ModemStatus
+    EnterPin     = 0x02,  // ModemPinRequest → ModemStatus (result_: 0, or -errno)
+    Connect      = 0x03,  // ModemConnectRequest → ModemStatus
+    Disconnect   = 0x04,  // ModemConnectRequest.interface_ → ModemStatus
+    ModemChanged = 0x05,  // broadcast: ModemStatus, as a modem comes, goes or changes
+};
+
+struct ModemStatus {
+    uint8_t  present_;          // 1: there is a modem (the rest describes it)
+    uint8_t  kind_;             // modem::Kind: 0 network card, 1 MBIM, 2 AT on a serial port
+    uint8_t  sim_;              // modem::Sim: 0 unknown, 1 ready, 2 PIN, 3 PUK, 4 none, 5 failed
+    uint8_t  reg_;              // modem::Reg: 0 unknown, 1 off, 2 searching, 3 home, 4 roaming, 5 denied
+    uint8_t  tech_;             // modem::Tech: 0 unknown, 2 2G, 3 3G, 4 LTE
+    int8_t   bars_;             // 0 to 4; -1 unknown
+    int8_t   pin_tries_;        // left before the PUK; -1 not said
+    uint8_t  connected_;        // 1: online through it
+    uint8_t  roaming_allowed_;
+    uint8_t  can_connect_;      // 0: shown only (an AT modem: FreeBSD 15 has no PPP)
+    uint8_t  pad0_[2];
+    int32_t  dbm_;              // the signal, or -999
+    int32_t  result_;           // of the request this answers: 0, or -errno
+    char     interface_[16];    // "umb0", "ue0", or the serial port's "cuaU0.1"
+    char     provider_[64];     // the network's name, as the modem gives it
+    char     address_[20];      // its IPv4 address, while connected
+    char     model_[64];        // what it is ("Huawei E3372", the firmware's name, ...)
+    uint8_t  pad_[72];
+};
+static_assert(sizeof(ModemStatus) == 256);
+
+struct ModemPinRequest {
+    char    interface_[16];
+    char    pin_[16];           // 4 to 8 digits
+    char    puk_[16];           // 8 digits, when the SIM asks for its PUK (then pin_ is the new PIN)
+    uint8_t pad_[208];
+};
+static_assert(sizeof(ModemPinRequest) == 256);
+
+struct ModemConnectRequest {
+    char    interface_[16];
+    char    apn_[64];           // the provider's access point ("internet", "lte.ktfwing.com")
+    char    username_[48];      // most providers: none
+    char    password_[48];
+    uint8_t roaming_;           // 1: allowed abroad
+    uint8_t pad_[79];
+};
+static_assert(sizeof(ModemConnectRequest) == 256);
+
 // ─── Remote Desktop (VNC/RFB) ─────────────────────────────────────────────────
 // com.freebsdx.RemoteDesktop — built-in RFB 3.8 server on TCP port 5900.
 // Screen captured via ScreenshotService; input injected back into compositor.

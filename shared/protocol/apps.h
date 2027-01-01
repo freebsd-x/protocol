@@ -481,9 +481,12 @@ struct TerminalSessionReady {
     uint32_t id_;           //  4 — 0 = failure
     uint32_t success_;      //  4 — 1 = ok
     char     name_[60];     // 60
-    uint8_t  pad_[188];     // 188
+    uint8_t  why_;          //  1 — of a failure: kTerminalForAdministrators, or 0
+    uint8_t  pad_[187];     // 187
 };
 static_assert(sizeof(TerminalSessionReady) == 256);
+// A shell of one's own is for one who administers the computer (in the group wheel).
+inline constexpr uint8_t kTerminalForAdministrators = 1;
 
 // One entry in the session list.  64 bytes.
 struct TerminalSessionEntry {

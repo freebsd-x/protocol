@@ -864,6 +864,12 @@ inline constexpr uint32_t kFetchClearKept = 8192;
 // process's own site only; ClearCookies empties it too. "<page url>\nI<request>" is for its
 // IndexedDB, kept apart: what's asked and answered is as in xweb's script_idb.h.
 inline constexpr uint32_t kFetchDocStorage = 16384;
+// With kFetchScript, and without kFetchKeep: the answer may come as it arrives. When it
+// does, the reply comes once the response's headers are in and its body has begun:
+// FetchReply.streamed_ is 1 and the descriptor is a stream socket carrying the rest
+// (shared/fetch_stream.h). An answer with no body, or one that failed before it, comes
+// the usual way, whole.
+inline constexpr uint32_t kFetchStream = 32768;
 // From the compositor to xfetch only, with kFetchWeb: the language to ask the site for, its
 // number (shared/web_identity.h) in these bits.
 inline constexpr uint32_t kFetchLanguageShift = 16;
@@ -880,7 +886,8 @@ struct FetchReply {
     uint32_t http_status_;
     uint64_t size_;         // body bytes in the attached fd
     uint32_t from_cache_;
-    uint8_t  pad_[236];
+    uint32_t streamed_;     // 1: the descriptor is a stream (kFetchStream), not the whole body
+    uint8_t  pad_[232];
 };
 static_assert(sizeof(FetchReply) == 256);
 

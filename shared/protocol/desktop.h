@@ -1014,6 +1014,13 @@ enum class FileChooserOpcode : uint32_t {
     // answered with the next, by the requester alone, until each has been handed over.
     OpenFds   = 0x09,  // app → service: any number of files, up to kMaxPicked
     NextFd    = 0x0a,  // app → service: the next of them
+    Aside     = 0x0b,  // service → xshell: FileChooserAside, as the windows change
+};
+// The picker goes with the app that asked: put away while another's window is in front, back as
+// it was with that app, and closed with no answer wanted once the app is gone.
+struct FileChooserAside {
+    uint32_t request_id_;
+    enum class Now : uint32_t { Back = 0, Away = 1, Gone = 2 } now_;
 };
 inline constexpr uint32_t kMaxPicked = 100;
 

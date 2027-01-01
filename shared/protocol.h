@@ -19,5 +19,6 @@
 #include "shared/protocol/files.h"
 #include "shared/protocol/local_ai.h"
 #include "shared/protocol/media_folder.h"
+#include "shared/protocol/open_files.h"
 #include "shared/protocol/sticks.h"
 #include "shared/protocol/system.h"
